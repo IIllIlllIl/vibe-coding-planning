@@ -136,7 +136,7 @@ def test_miniswe_source_index_io_cannot_replace_tool_observation(tmp_path, monke
 
 
 @pytest.mark.parametrize("failure,submission", [(None, False), ("bundle_probe", False),
-    ("feature_config", False), ("missing_receipt", False), (None, True),
+    ("feature_config", False), ("auth_refresh", True), ("missing_receipt", False), (None, True),
     ("missing_stop_receipt", True), ("invalid_stop_receipt", True)])
 def test_production_transport_wires_policy_mounts_preflights_and_original_outputs(tmp_path, monkeypatch, failure, submission):
     from types import SimpleNamespace
@@ -165,6 +165,9 @@ def test_production_transport_wires_policy_mounts_preflights_and_original_output
         if command[-2:]==["features","list"]:
             assert any("hooks.PreToolUse=" in a for a in command)
             assert any("hooks.Stop=" in a for a in command) == submission
+            if failure == "auth_refresh":
+                return SimpleNamespace(returncode=1, stdout="",
+                    stderr="Your access token could not be refreshed because your refresh token was already used.")
             return SimpleNamespace(returncode=0, stdout="hooks stable "+("false" if failure=="feature_config" else "true"), stderr="")
         if "exec" in command and command[-1]=="-":
             inference.append(command)
@@ -186,16 +189,13 @@ def test_production_transport_wires_policy_mounts_preflights_and_original_output
     monkeypatch.setattr(runtime.subprocess,"run",run)
     args=dict(container=boundary,model_config=model,working_directory=repo,attempt_dir=tmp_path/"attempt",
               system="Plan",user="Input",task="Plan")
-    if failure in {"bundle_probe", "feature_config"}:
-        expected = runtime.CodexCLIError if failure == "missing_receipt" else runtime.CodexConfigurationError
+    if failure in {"bundle_probe", "feature_config", "auth_refresh"}:
+        expected = runtime.PermanentProviderError if failure == "auth_refresh" else runtime.CodexConfigurationError
         with pytest.raises(expected) as caught:
             runtime.run_codex_text_agent(**args)
-        assert bool(inference)==(failure not in {"bundle_probe", "feature_config"})
-        if inference:
-            from src.swe_verified_pce.worker import _retry_disposition
-            assert _retry_disposition(caught.value, stage="pce_execution") != "block_run"
-            assert (tmp_path/"attempt/codex_final_response.txt").read_bytes()==final
-            assert caught.value.trajectory[-1]["content"]==final.decode()
+        assert not inference
+        if failure != "bundle_probe":
+            assert caught.value.trajectory[-1]["content"]["checks"][-1]["check"] == "source_policy_hook_config"
     else:
         text,trajectory=runtime.run_codex_text_agent(**args)
         assert text.encode()==final

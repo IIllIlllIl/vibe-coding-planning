@@ -718,7 +718,13 @@ def _run_codex_text_agent(
                     preflight_checks.append({"check": "source_policy_hook_config", "returncode": features.returncode,
                                              "stdout": features.stdout, "stderr": features.stderr})
                     if features.returncode or not re.search(r"(?m)^hooks\s+.*\btrue\s*$", features.stdout):
-                        raise CodexConfigurationError("Pinned Codex did not enable source-policy hooks")
+                        try:
+                            if features.returncode:
+                                raise_for_permanent_provider_error("CodexCLIError", features.stderr)
+                            raise CodexConfigurationError("Pinned Codex did not enable source-policy hooks")
+                        except (CodexConfigurationError, PermanentProviderError) as error:
+                            error.trajectory = [{"role": "host_codex_preflight", "content": {"checks": preflight_checks}}]
+                            raise
                 command = [*prefix, *_codex_command(
                     effective_model, working_directory=effective_cwd,
                     output_path=effective_output,

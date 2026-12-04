@@ -137,6 +137,7 @@ _PERMANENT_PROVIDER_ERROR_MARKERS = (
     "invalid_api_key",
     "quota exceeded",
     "refresh_token_reused",
+    "refresh token was already used",
     "token_expired",
     "unauthorized",
 )
