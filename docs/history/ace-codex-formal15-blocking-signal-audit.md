@@ -136,7 +136,7 @@ See `src/optimization/paired_playbook.py` (`PairedCheckerOutput.to_dict`),
 `src/optimization/playbook_hpc_agents.py` (paired evidence materialization).
 This was a confirmed evidence-flow gap in the audited formal15 run. The
 subsequent evidence-path repair is specified in
-[`../paired-blocking-signal-learning.md`](../paired-blocking-signal-learning.md);
+[`../paired-blocking-signal-learning.md`](paired-blocking-signal-learning.md);
 it does not retroactively change the historical run.
 
 Validation per-rule counterexamples are not directly supplied as subsequent
@@ -200,7 +200,7 @@ to learning.
 The investigation covers the 19 selected historical versions. Subsequent data
 exclusions, Ref/Cur prompt alignment, Checker-trajectory plumbing and the frozen
 iteration-9 diagnostic are recorded in
-[`../paired-blocking-signal-learning.md`](../paired-blocking-signal-learning.md)
+[`../paired-blocking-signal-learning.md`](paired-blocking-signal-learning.md)
 and its linked cleaning record/configs. Those changes do not rewrite this audit's
 historical evidence. Historical-memory design and Checker-anchor changes remain
 separate, undecided work.

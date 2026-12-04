@@ -414,7 +414,7 @@ eight-iteration run retained the Seed.
 | New proxy | Multiple Plan executions for the same task | Compare the U-side and R-side Plans only when the task has mixed outcomes |
 | Research target | A case-level Plan concern | The concern is worth resolving before implementation |
 
-![Venn diagram showing the old outcome proxy, the within-task contrast proxy, and the intervention-worthy concern target](assets/within-task-proxy-venn.svg)
+![Venn diagram showing the old outcome proxy, the within-task contrast proxy, and the intervention-worthy concern target](../../assets/within-task-proxy-venn.svg)
 
 Strictly, the new proxy is a relation rather than a unary Plan label. The blue
 set in the diagram denotes both the R-side and U-side Plan instances that

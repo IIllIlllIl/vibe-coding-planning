@@ -9,7 +9,7 @@ The authority is `Xin-Zhou-smu/SWE-RPG-Bench` revision
 selection. All 78 Python tasks are retained in the original three-way split;
 the explicit eligibility overlay below excludes one training task from learning.
 
-[`rpg_threeway_v1_20261025/manifest.json`](../configs/frozen_safe_pce_ace/rpg_threeway_v1_20261025/manifest.json)
+[`rpg_threeway_v1_20261025/manifest.json`](../../configs/frozen_safe_pce_ace/rpg_threeway_v1_20261025/manifest.json)
 owns original membership, source/row/issue hashes, duplicate links and preparation
 hashes. The target is 60/20/20, with seed 42:
 
@@ -42,11 +42,11 @@ tests reproduce every historical SWE-chat assignment unchanged. SWE-chat's
 
 ### Explicit eligibility exclusion
 
-[`rpg_clean61_v1_20261026/manifest.json`](../configs/frozen_safe_pce_ace/rpg_clean61_v1_20261026/manifest.json)
+[`rpg_clean61_v1_20261026/manifest.json`](../../configs/frozen_safe_pce_ace/rpg_clean61_v1_20261026/manifest.json)
 and its hashed `split-selection.json` exclude
 `pylint-dev__pylint-9728` from both diagnostic-ablation arms. The issue does not
 require the private-helper rename hard-coded by the official test patch; the
-[calibration audit](knowledge/rpg-readable-sif-preparation-20261025.md) records
+[calibration audit](../knowledge/rpg-readable-sif-preparation-20261025.md) records
 the failure and interpretation. The original split remains immutable. Effective
 counts are **46 train / 15 validation / 16 downstream test**, with all remaining
 assignments and order unchanged; no resampling or replacement occurs.
@@ -142,12 +142,12 @@ existing manifests are immutable, not overwrite targets.
 The matched mini-8 bindings are
 `gepa_safe_pce_rpg_codex_nodiag3_v11_20261101.yaml` and
 `gepa_safe_pce_rpg_codex_diag3_v11_20261102.yaml`, with their matching source
-and Supervisor configs in the [configuration index](../configs/README.md).
+and Supervisor configs in the [configuration index](../../configs/README.md).
 They retain the completed NoDiag runtime at source revision `2c315d6` and this
 data contract. The mini-8 design changes the earlier
 mini-16 budget to mini 8 / 108 PCE slots per arm (216 across both), with an
 independent eight-case storage window. Only training-reference availability
-differs between the arms. The [v9 comparison contract](knowledge/rpg-window-smoke-v7-ablation-readiness-20261029.md)
+differs between the arms. The [v9 comparison contract](../knowledge/rpg-window-smoke-v7-ablation-readiness-20261029.md)
 and v8 descriptions below remain historical reproduction notes, not the
 current matched launch binding.
 
@@ -190,7 +190,7 @@ Every selected task needs a verified base-ancestor history bundle before launch.
 the existing preheater and a separate operations directory. It starts nothing
 by itself. Full original image/base acceptance covers 78 tasks. Expanded
 62-task preparation and its distinct permission/collection failures are recorded
-in [the readable-SIF audit](knowledge/rpg-readable-sif-preparation-20261025.md).
+in [the readable-SIF audit](../knowledge/rpg-readable-sif-preparation-20261025.md).
 Real Native startup/PCE acceptance still covers only the documented development
 cases. A source/base hash is not a readability or evaluator certificate. Review
 these limits and obtain separate approval before preparation or training;
@@ -219,18 +219,18 @@ Plans/patches, all model messages and command/file-change events, outcomes and
 non-passing tests. Long output bodies and duplicate records are referenced in
 the unchanged optional original archive. The layout is mechanical, not a Host
 summary. Both original smoke Ref payloads passed local no-model replay;
-the [v6 runtime audit](knowledge/rpg-smoke-v6-dataflow-audit-20261028.md) additionally
+the [v6 runtime audit](../knowledge/rpg-smoke-v6-dataflow-audit-20261028.md) additionally
 checks actual Ref/Cur reads. Cur read its full required core; Ref inspected
 messages/actions and failure evidence but not every required metadata entry.
 Complete required reading or model comprehension is not certified. See the
-[Ref input acceptance](knowledge/rpg-native-python-startup-20261025.md#ref-requiredoptional-input-acceptance).
+[Ref input acceptance](../knowledge/rpg-native-python-startup-20261025.md#ref-requiredoptional-input-acceptance).
 
-The [v3 audit](knowledge/rpg-native-python-startup-20261025.md#completed-v3-transport-and-visibility-audit)
+The [v3 audit](../knowledge/rpg-native-python-startup-20261025.md#completed-v3-transport-and-visibility-audit)
 distinguishes lossless persisted handoffs and complete Curator core reads from
 Ref's selective reading and a real oversized tool-output omission. Carry this
 reading-risk boundary into analysis rather than calling smoke completion proof
 of full evidence comprehension. Base/Gold acceptance for the eligible runtime
-is recorded in the [eight-case recovery audit](knowledge/rpg-readable-sif-preparation-20261025.md#recovered-eight-case-acceptance).
+is recorded in the [eight-case recovery audit](../knowledge/rpg-readable-sif-preparation-20261025.md#recovered-eight-case-acceptance).
 
 ## Preparation verification
 
@@ -266,7 +266,7 @@ Compare the first three proposals for an equal-iteration diagnostic contrast,
 and interpret the remaining proposals as a learning-duration extension.
 Actual data reads and attribution quality remain post-run audit questions,
 not new receipt gates or Host rewriting. See the
-[reference-smoke audit](knowledge/rpg-window-smoke-v7-ablation-readiness-20261029.md#training-reference-smoke-terminal-audit)
+[reference-smoke audit](../knowledge/rpg-window-smoke-v7-ablation-readiness-20261029.md#training-reference-smoke-terminal-audit)
 for evidence limits; a small successful smoke does not certify all future
 storage windows, complete Agent reading, or generalization.
 
@@ -390,7 +390,7 @@ and `v9` configs predate later submission/recovery changes and are not matched
 counterparts for NoDiag v11. Config existence does not authorize formal launch.
 
 The original diagnostic authority is
-[`rpg_diagnostics_train47_v1_20261025/manifest.json`](../configs/frozen_safe_pce_ace/rpg_diagnostics_train47_v1_20261025/manifest.json):
+[`rpg_diagnostics_train47_v1_20261025/manifest.json`](../../configs/frozen_safe_pce_ace/rpg_diagnostics_train47_v1_20261025/manifest.json):
 94 unmodified UTF-8 YAML files, 340943 bytes, verified against the acquired source
 manifest. Only the original 47 training IDs occur; the clean-61 comparison uses
 92 files for its 46 eligible training tasks, excluding Pylint 9728 consistently.
@@ -448,5 +448,5 @@ rates directly comparable across these populations or evaluator policies.
 Primary sources: [pinned RPG distribution](https://github.com/Xin-Zhou-smu/SWE-RPG-Bench/tree/688ed7918cbcabe6c9d9b9f393fad1053b286dd9),
 [SWE-bench Verified construction](https://openai.com/index/introducing-swe-bench-verified/).
 Local authority: the split/source manifests, the
-[Base/Gold calibration audit](knowledge/rpg-evaluator-calibration-20261024.md)
-and [Native startup / completed smoke evidence](knowledge/rpg-native-python-startup-20261025.md).
+[Base/Gold calibration audit](../knowledge/rpg-evaluator-calibration-20261024.md)
+and [Native startup / completed smoke evidence](../knowledge/rpg-native-python-startup-20261025.md).

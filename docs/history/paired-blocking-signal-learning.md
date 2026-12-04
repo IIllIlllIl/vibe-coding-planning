@@ -14,7 +14,7 @@ including corrections and approach changes. R/U remains an imperfect success pro
 The new data selection is
 `configs/frozen_swe_verified_plan_pairs/20260926_blocking_signal_clean127_v1/selection.json`:
 127 train pairs / 43 tasks and the existing 36 development-validation pairs /
-11 tasks. See the [cleaning record](knowledge/paired-blocking-signal-cleaning-20260926.md).
+11 tasks. See the [cleaning record](../knowledge/paired-blocking-signal-cleaning-20260926.md).
 This is a reference selection over the original snapshot, not a standalone
 snapshot with rewritten payloads. A future config must pin both the original
 snapshot and new selection hashes, and enumerate the selected IDs.
@@ -50,7 +50,7 @@ explanations and checklist contexts globally, including valid proposals rejected
 by GEPA. Curator receives a required history index and can read the complete
 historical feedback relevant to a rule. Checker does not receive it. Validation
 results and Curator conclusions do not enter this history. See
-[`engineering-contracts.md`](engineering-contracts.md#global-training-feedback)
+[`engineering-contracts.md`](../engineering-contracts.md#global-training-feedback)
 for deduplication and backward-compatible counting semantics. Frozen earlier
 runs retain their original authority; this change requires a newly prepared
 execution/recovery configuration, not an unannounced mutation of old inputs.
@@ -147,7 +147,7 @@ other run directories or persistent Codex session history by mount design.
 The v2 launch failed at Codex sandbox preflight before Ref/Cur inference;
 it is not evidence of prompt effectiveness or verified tool access. The
 compute-node compatibility blocker and required standalone startup checks
-are recorded in [engineering-contracts.md](engineering-contracts.md).
+are recorded in [engineering-contracts.md](../engineering-contracts.md).
 Frozen runtime configs preserve their preparation-time fields; they are not
 the authority for subsequent launch success.
 

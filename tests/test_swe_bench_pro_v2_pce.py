@@ -350,13 +350,26 @@ def test_gepa_pro_v2_prepares_and_scores_three_ce_from_one_plan(tmp_path, monkey
         pce_raw = yaml.safe_load(pce.config_path.read_text())
         pce_raw.setdefault("execution", {}).update(workspace_preparation="inline", node_local_workspaces=True)
         pce.config_path.write_text(yaml.safe_dump(pce_raw))
-    baseline = Path("configs/gepa_safe_pce_rpg_codex_reflection_diag20_v1_20261106.yaml")
-    raw = yaml.safe_load(baseline.read_text())
-    raw["execution"]["backend"] = "local"
+    seed = {"schema_version": 1, "checklist": [
+        {"id": "plan-00001", "condition": "Is the Plan missing a verification step?",
+         "guide": "Add a check for the affected behavior."},
+    ]}
+    seed_path = tmp_path / "seed.json"
+    seed_path.write_text(json.dumps({"schema_version": 1, "checklist": []} if empty_seed else seed, indent=2))
+    raw = {
+        "execution": {"backend": "local"},
+        "container": {"runtime": "none"},
+        "hpc": {"submit": False},
+        "reflection": {"model": "fixture-model", "api_base": "https://example.invalid",
+                       "api_key_env": "FIXTURE_API_KEY"},
+        "search": {"max_metric_calls": 5, "skip_perfect_score": False},
+        "hybrid": {"enabled": True, "learning_mode": "codex_reflection",
+                   "prompt_bundle": "configs/prompts/safe_pce_reflection_v1.yaml",
+                   "evidence_sif_cache_dir": str(tmp_path / "sif-cache"),
+                   "curator_model": {"executor": "codex_cli"}},
+    }
     learning = tmp_path / "baseline.yaml"
     learning.write_text(yaml.safe_dump(raw))
-    original_seed = Path(raw["paths"]["initial_guideline"])
-    seed_path = Path("configs/prompts/safe_pce_empty_seed_v1.json") if empty_seed else original_seed
     output = prepare(learning_config=learning, pce_config=pce.config_path,
         selection={"train": [rows[0]["instance_id"]], "validation": [rows[1]["instance_id"]]},
         snapshot=tmp_path / "learning-data", run_dir=tmp_path / "learning-run",
@@ -452,9 +465,9 @@ def test_gepa_pro_v2_prepares_and_scores_three_ce_from_one_plan(tmp_path, monkey
             assert [record["instance_id"] for record in payload["records"]] == [train[0].instance_id]
             assert payload["records"][0]["ce_summary"]["resolved"] == 2
             assert payload["parent"] == json.loads(candidate["rules"])
-            proposal = json.loads(original_seed.read_text())
-            proposal["checklist"][0]["guide"] = "Check the documented input boundaries and verify each supported form."
-            return proposal, []
+            proposal_item = {**seed["checklist"][0],
+                             "guide": "Check the documented input boundaries and verify each supported form."}
+            return {**seed, "checklist": [proposal_item]}, []
 
     result = run_hybrid_optimization(config, phase_executor=Reflection(), evaluation_backend=backend)
     assert len(result.candidates) == 2

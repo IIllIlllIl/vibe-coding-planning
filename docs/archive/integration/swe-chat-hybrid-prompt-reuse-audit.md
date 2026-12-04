@@ -69,7 +69,7 @@ by a passing additional Checker runtime test: an empty terminal payload with a
 valid Agent-authored file is accepted, container diagnostics remain separate,
 and prior Host feedback reaches the Agent. No API calls or HPC execution were
 used. The production transport was exercised by the
-[completed mixed-agent smoke](knowledge/swe-chat-hybrid-mixed-agent-smoke-20261011.md).
+[completed mixed-agent smoke](swe-chat-hybrid-mixed-agent-smoke-20261011.md).
 The initial targeted run passed its tests but failed the repository-wide coverage
 threshold; targeted reruns disabled coverage rather than claiming full coverage.
 

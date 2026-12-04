@@ -7,7 +7,7 @@ results belong in the linked knowledge/archive documents, not in this page.
 ## Accepted paired blocking-signal direction
 
 The current method contract is
-[paired-blocking-signal-learning.md](docs/paired-blocking-signal-learning.md).
+[paired-blocking-signal-learning.md](docs/history/paired-blocking-signal-learning.md).
 
 - Learn human-readable, pre-implementation failure conditions that justify
   pausing a Plan, not requirements for uniformly excellent or complete Plans.
@@ -69,8 +69,8 @@ to launch. Frozen source datasets, candidates and evidence remain immutable.
 
 ## Historical evidence and reusable execution
 
-[Offline/PCCE findings](docs/knowledge/offline-pcce-stage-findings.md) and
-[historical redesign contracts](docs/offline-gepa-playbook-redesign.md) explain
+[Offline/PCCE findings](docs/history/offline-pcce-stage-findings.md) and
+[historical redesign contracts](docs/archive/mixed-design/offline-gepa-playbook-redesign.md) explain
 earlier failures. Their Level, scoring, resource and prompt versions must not
 be copied into current scientific configs. Reuse tested execution components,
 not old experiment identities or labels.

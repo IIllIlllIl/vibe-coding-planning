@@ -1,7 +1,7 @@
 # Safe PCE / ACE backend: local engineering acceptance
 
 Scope: the opt-in implementation described in
-[`../safe-pce-ace-gepa.md`](../safe-pce-ace-gepa.md). This is engineering evidence,
+[`../safe-pce-ace-gepa.md`](../history/safe-pce-ace-gepa.md). This is engineering evidence,
 not a learning-effect result or launch approval. The working-tree baseline was
 `63a799f`; pre-existing unrelated changes were retained.
 

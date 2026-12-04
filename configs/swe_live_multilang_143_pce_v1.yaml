@@ -5,10 +5,28 @@ paths:
   dataset_snapshot: output/SWE-bench-Live/live-multilang-143-pce-v1-source
   image_manifest: output/SWE-bench-Live/live-multilang-143-pce-v1-source/images.json
   selection_manifest: output/SWE-bench-Live/live-multilang-143-pce-v1-source/selection.json
-  prompt_source_config: configs/polybench_pce_hpc_formal_clean_20260825.yaml
   plan_prompt_source_config: configs/prompts/swe_verified_safe_pce_planner_v6_anchor_ablation_20260913.yaml
   code_prompt_source_config: configs/prompts/safe_pce_code_split_v1.yaml
   run_dir: output/SWE-bench-Live/live-multilang-143-pce-v1
+prompts:
+  # Retain the previously inherited value for the same execution fingerprint.
+  nrpv_block: |
+    # Plan
+
+    ## Navigation (N)
+    - Locate the relevant source files, functions, classes and modules.
+    - Explain how the affected code is structured.
+
+    ## Reproduction (R)
+    - Give concrete steps to reproduce or verify the issue.
+    - State expected and actual behavior.
+
+    ## Patch (P)
+    - Name each file to change and describe the exact logic change.
+    - Include important edge cases without writing complete file contents.
+
+    ## Validation (V)
+    - Give concrete tests or checks for correctness and regressions.
 plan:
   executor: codex_cli
   model: gpt-6.2-sol

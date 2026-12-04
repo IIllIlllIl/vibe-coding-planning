@@ -1,6 +1,6 @@
 # PolyBench candidate77×2 PCE cleaning and PCCE selection (2026-09-29)
 
-This record supersedes the [152-output interim audit](polybench-candidate77x2-pce-preliminary-cleaning-20260929.md)
+This record supersedes the [152-output interim audit](../knowledge/polybench-candidate77x2-pce-preliminary-cleaning-20260929.md)
 without altering any raw Agent or evaluator artifact. The completed remote PCE
 run reports 154/154 execution-unit outputs. Its `run_manifest.json` SHA-256 is
 `00710d4a7ded43980f2047dc95a69d938578fe55866e642dd8168a0645c544fd`;

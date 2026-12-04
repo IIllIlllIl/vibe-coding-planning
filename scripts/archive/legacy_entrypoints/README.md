@@ -11,6 +11,11 @@ builder and shell-damaged legacy Plan replay builder are retained here with
 their original inputs and format assumptions. They are not generic recovery
 or current learning entry points.
 
+`build_gepa_pilot_dataset.py` and `test_build_gepa_pilot_dataset.py` preserve
+the superseded pilot builder and its exact regression. Reproduce the pilot
+from their original `scripts/tools/` and `tests/test_scripts/` paths in
+checkpoint `50c54ab`.
+
 The old `login_sif_preheat_watchdog.py` and its original regression file are
 also historical: the wrapper imports downloader defaults removed by the
 maintained acquisition path and has no current caller. Its test is kept here,

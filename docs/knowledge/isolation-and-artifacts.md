@@ -10,7 +10,7 @@ rule text, and the frozen base repository. It receives no R/U label, paired
 Plan, historical Code/evaluator evidence, bullet IDs, or counters. Reflector
 receives the pair and its full recorded Checker/Planner/Code/evaluator evidence;
 Curator receives the complete batch of reflections and counted playbook.
-See [the paired evidence contract](../paired-blocking-signal-learning.md).
+See [the paired evidence contract](../history/paired-blocking-signal-learning.md).
 
 For PCE/PCCE, Code receives the approved Plan, not the learned playbook or
 historical outcome. Evaluator receives the patch, not Agent reasoning.

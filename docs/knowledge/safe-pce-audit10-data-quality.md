@@ -174,4 +174,4 @@ found that a leading `timeout` wrapper can still hide an inner HTTP or pip
 client from the lightweight classifier, and that provider-protocol residue can
 still reach otherwise substantive Plans. The current authority for those
 successor findings is
-[`safe-pce-audit10-v8-claude-plan-diagnostic.md`](safe-pce-audit10-v8-claude-plan-diagnostic.md).
+[`safe-pce-audit10-v8-claude-plan-diagnostic.md`](../archive/integration/safe-pce-audit10-v8-claude-plan-diagnostic.md).

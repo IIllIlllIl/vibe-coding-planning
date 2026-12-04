@@ -2,7 +2,7 @@
 
 ## Method and interpretation
 
-Engineering scope follows the [necessary-flow whitelist](engineering-contracts.md#necessary-flow-whitelist).
+Engineering scope follows the [necessary-flow whitelist](../engineering-contracts.md#necessary-flow-whitelist).
 Original Plans, patches, P/C/E trajectories, learning inputs, scores and recovery
 state are the main flow. Derived diagnostics never gate that flow. This includes
 the distinction between the mandatory `safe_pce_evaluations.jsonl` replay record
@@ -16,7 +16,7 @@ unscored and retry the unfinished phase; they are not imputed as U.
 
 Final result export streams the complete GEPA document through the shared atomic
 writer, preserving all recorded outputs without whole-document JSON round trips.
-The [finalize-only entry point](hpc-submit.md#recovery-not-submission-count-limits)
+The [finalize-only entry point](../hpc-submit.md#recovery-not-submission-count-limits)
 can rebuild reports from an aligned, completed checkpoint. It runs no model or
 evaluation and leaves the frozen manifest, optimizer/RNG checkpoints and original
 PCE records intact. Reporting-code changes do not authorize normal optimization
@@ -56,7 +56,7 @@ the complete, byte-preserved Plan in its own freshly restored workspace;
 the evaluator retains its existing authority and isolation. Test/gold patches,
 historical outcomes and full source rows do not enter Planner inputs.
 
-The opt-in [split Coder contract](../configs/prompts/safe_pce_code_split_v1.yaml)
+The opt-in [split Coder contract](../../configs/prompts/safe_pce_code_split_v1.yaml)
 adds an explicit diagnostic/test patch alongside the implementation patch.
 Coder chooses the split; Host validates and preserves both, while only the
 implementation reaches official evaluation. The test patch and rejected Code
@@ -66,7 +66,7 @@ existing task retry resumes Coder in a fresh workspace with the original Plan.
 Only its own prior patches and generic failure feedback return to Coder;
 official test contents/paths remain evaluator-only. Historical single-patch
 bindings are not silently changed. See the
-[shared recovery/transport contract](engineering-contracts.md).
+[shared recovery/transport contract](../engineering-contracts.md).
 
 The candidate uses the existing checklist representation: `schema_version: 1`
 and `checklist` items with `id`, `condition`, and `guide`.
@@ -139,11 +139,11 @@ At most three no-model preparation elements precede each uncached PCE slot
 corresponding work. Prep arrays use the existing 1 CPU/4G and PCE time request,
 without a project concurrency cap. These are setup jobs, not extra Planner,
 Coder or learning calls. See the
-[shared handoff contract](engineering-contracts.md#repository-pce-dataset-bindings).
+[shared handoff contract](../engineering-contracts.md#repository-pce-dataset-bindings).
 Compute-node verification is a separate prerequisite, not a claim made by
 local tests or configuration generation, and does not authorize formal training.
 
-The terminal [RPG smoke v6 dataflow audit](knowledge/rpg-smoke-v6-dataflow-audit-20261028.md)
+The terminal [RPG smoke v6 dataflow audit](../knowledge/rpg-smoke-v6-dataflow-audit-20261028.md)
 verifies this preparation boundary and the subsequent P/C/E/Ref/Cur chain under
 the nonblocking auxiliary/receipt policy. `nodiag3_v8_20261028` preserves that
 completed smoke's effective prompts, Agent settings and shared execution path,
@@ -162,7 +162,7 @@ and at most 24 Reflector calls. All prompts, labels, limits, models, source
 bytes and 46/15/16 membership remain unchanged. The existing shared PCE
 transport owns every window's retry/resume; full-batch task/output/checkpoint
 paths remain intact. This does not import v8 outputs or certify scratch
-capacity. See the [storage audit](knowledge/rpg-workspace-window-storage-audit-20261029.md).
+capacity. See the [storage audit](../knowledge/rpg-workspace-window-storage-audit-20261029.md).
 
 Other retained projections are mechanical and separately testable: local
 references map declared learning-envelope fields only, leaving raw P/C/E
@@ -170,7 +170,7 @@ objects and tool traces opaque; evidence files preserve every
 training field; the ACE reflection index retains every validated diagnosis,
 insight basis and attribution; scalar repetition averages retain all physical
 executions. These are not Host-authored replacements for raw scientific text.
-See the [evidence-fidelity audit](knowledge/learning-evidence-fidelity-audit-20261022.md)
+See the [evidence-fidelity audit](../knowledge/learning-evidence-fidelity-audit-20261022.md)
 for reproduced defects, fixes and the distinction between data availability
 and model reading.
 
@@ -187,7 +187,7 @@ roles to read required files completely and recover from tool-output truncation.
 Host persistence preserves P/C/E and learning records without credential
 substitution or keyword-based rejection. Private credential isolation,
 ignored result roots and a separate post-run review replace scattered log
-filtering; see the [shared contract](engineering-contracts.md#private-results-and-post-run-credential-review).
+filtering; see the [shared contract](../engineering-contracts.md#private-results-and-post-run-credential-review).
 Vendor-redacted Native exports remain unchanged and are not execution-input
 hash authorities. PreToolUse checks remain in force before execution. Command/receipt coverage
 comparison has been deleted; optional hook logs do not gate completion.
@@ -395,7 +395,7 @@ the pinned Parquet, clean Harbor task checkout, explicit IDs and audited images.
 `scripts.tools.prepare_swe_rpg_runtime` accepts `swe_bench_pro_v2_pce` through
 the shared binding. It prepares ancestor history and, by default, checks Base
 and Gold with the same Harbor verifier used in PCE. Follow the
-[HPC launch sequence](hpc-submit.md#pro-v2-selected-runtime-preparation).
+[HPC launch sequence](../hpc-submit.md#pro-v2-selected-runtime-preparation).
 
 The official `instruction.md` is the Agent's task input. Test and solution
 assets stay outside Planner/Coder mounts, and RPG intermediate references are
@@ -479,7 +479,7 @@ zero retains original evidence; it is not an official test outcome.
 A parsed outcome can still contain environment or Coder noise and needs audit.
 No official-score correction or automatic post-run cleaning is introduced.
 
-The [three-case calibration audit](knowledge/rpg-evaluator-calibration-20261024.md)
+The [three-case calibration audit](../knowledge/rpg-evaluator-calibration-20261024.md)
 records the frozen Base/Gold evidence, resource measurements, retained skips and
 its interpretation boundary. The opt-in RPG engineering smoke uses the same
 Verified v5 Native models, prompts, seed, caps and shared Supervisor/Worker graph;
@@ -570,11 +570,11 @@ and Coder models/prompts, network policy, SIF/cache authority, evaluator and
 PCE worker resources. The learning config owns ACE roles, candidate caps, search
 budgets and learning-phase resources. P/C defaults remain the existing
 DeepSeek/mini-SWE path. The opt-in Native Codex Agent backend is described in
-[the transport acceptance note](knowledge/safe-pce-codex-agent-acceptance-20261023.md).
+[the transport acceptance note](../knowledge/safe-pce-codex-agent-acceptance-20261023.md).
 It changes Agent transport, not PCE/ACE control or the evaluator.
 PCE and GEPA role adapters share `src.agents.runtime.run_agent`; configuration,
 permission-probe repair and acceptance boundaries are documented in the
-[shared Agent entry note](knowledge/agent-runtime-entry-acceptance-20261023.md).
+[shared Agent entry note](../knowledge/agent-runtime-entry-acceptance-20261023.md).
 
 Preparation is exposed by:
 
@@ -650,7 +650,7 @@ handoff, scoring/failure boundaries, frozen inputs and train-only evidence.
 These tests do **not** establish model-backed HPC readiness or learning quality.
 Dataset selection, cleaning review, concrete resource/budget approval and an
 explicitly authorized compute-node smoke remain launch prerequisites.
-See the [local acceptance audit](knowledge/safe-pce-ace-backend-acceptance-20261022.md)
+See the [local acceptance audit](../knowledge/safe-pce-ace-backend-acceptance-20261022.md)
 for executed checks and the two separately investigated legacy assertions.
 
 ## Verified end-to-end smoke contract
@@ -682,7 +682,7 @@ evaluator retain the existing Verified Safe PCE settings and prompts. Learning
 roles retain the high-effort baseline's Native Codex / GPT-6 Sol / high.
 The candidate has no shared guide, max 10 items, 48-token conditions and
 96-token item guides. Iris requests remain 1 CPU / 4G, supported by the
-[memory audit](knowledge/hpc-memory-accounting-20261013.md); this is not a
+[memory audit](../knowledge/hpc-memory-accounting-20261013.md); this is not a
 guarantee against test-process memory tails.
 
 Reproduce the local input preparation (no model or job):
@@ -723,7 +723,7 @@ explicit coverage limits.
 
 ## Prompt review boundary
 
-The [exact role-text diffs](reference/safe-pce-ace-prompts-v1-20261022.diff)
+The [exact role-text diffs](../reference/safe-pce-ace-prompts-v1-20261022.diff)
 compare the new Planner with both retained Safe PCE prompts and the learning
 roles with hybrid ACE v6. Coder/evaluator prompts are unchanged. Shared protocols,
 ID references, history inputs and four Curator operations remain framework

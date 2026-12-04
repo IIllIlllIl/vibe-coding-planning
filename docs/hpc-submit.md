@@ -1,37 +1,34 @@
 # ULHPC Operations
 
-> Authority: credential, FairShare, storage, and launch safety for ACE + Safe
-> PCE; older workflow entries are retained reproduction notes
->
-> Last reviewed: 2026-11-03
+> Authority: acceptance, submission, recovery, credentials, and storage for
+> the maintained HPC execution path.
 
 ## Scope
 
-Shared implementation requirements are maintained in
-[`engineering-contracts.md`](engineering-contracts.md). Read its cluster
-resource and prepared-history contracts when adapting an existing workflow.
+Repository Safe PCE runs a Planner, fresh Coder, and fresh evaluator in
+sequence for each case. An explicitly configured preparation wave uses
+separate no-model elements. Use the [maintained script index](../scripts/README.md)
+to submit and inspect current work. The [formal run index](history/README.md)
+locates the evidence for other methods and historical executions.
 
-This branch has five operational classes:
+## Acceptance before expanding a run
 
-1. Repository Safe PCE submits one complete case execution per Slurm array
-   element: Planner, fresh Coder and fresh evaluator run sequentially inside it.
-   Its optional preparation wave uses separate no-model elements. Learning
-   roles use independent Agent elements; PCCE has its own declared PC/CE units.
-   These paths use the shared supervisor/runtime storage defaults.
-2. ACE playbook optimization uses its distributed Checker, Reflector, and
-   Curator workers with the same shared supervisor lifecycle.
-3. SWE-chat frozen source acquisition is historical and runs directly on the Iris login node. It
-   downloads the fixed dataset revision and Git mirrors, but submits no Slurm
-   job and starts no Agent or experiment.
-4. Existing Offline GEPA and PolyBench PCE/PCCE wrappers are retained only for
-   exact reproduction and future explicitly approved adaptations.
-5. Online GEPA and earlier PCT/PCC operations are historical. Their former
-   operations document is archived at
-   `archive/online-gepa/hpc-submit-online-era.md` and is not a current launch
-   guide.
+1. Identify the closest completed baseline. Review the candidate source
+   changes, frozen inputs and measured resource usage against its receipts.
+2. Verify SIF and base identity, complete normal-user workspace materialization,
+   and import representative history bundles into worker workspaces. Preserve the
+   source image's shallow history boundary when present.
+3. Exercise the existing Native startup probe for the actual role and image,
+   including interpreter selection, tool isolation and policy hooks. Calibrate
+   official scoring in separate fresh Base and Gold workspaces.
+4. With explicit model-job authorization, run a small representative set
+   through the real worker and the exact staged source used for the proposed
+   run. Check the original Plan, its handoff to Code and official evaluator
+   receipts before releasing the full wave. Base/Gold and history preparation
+   do not exercise agent startup.
 
-No remote mutation, download, experiment, or monitoring starts without an
-explicit user instruction for that action.
+Read [engineering contracts](engineering-contracts.md#repository-pce-dataset-bindings)
+for workspace, evidence and resource requirements.
 
 ## Credentials And Connectivity
 
@@ -102,25 +99,7 @@ resume the explicit Native session and the pending frozen PCE evaluation;
 active nested PCE arrays are checked through the shared state enumerator before
 resubmission. Preserve the original source identity for a reviewed runtime
 upgrade; `--check-resume` performs its compatibility check without model calls.
-See [the AR lifecycle contract](codex-pce-research.md#evidence-and-stopping-boundaries).
-
-## SWE-chat Login Preheat
-
-The historical acquisition contract and commands are archived in
-`archive/mixed-design/swe-chat-preheat.md`.
-Before starting its supervisor, verify read-only that:
-
-- the fixed Hugging Face revision is accessible with the remote token;
-- the configured remote Python imports `huggingface_hub`;
-- Git is available;
-- the remote root is the intended dedicated operation directory;
-- disk and quota can accommodate the 12.79 GB dataset plus 205 repository
-  mirrors and temporary atomic-promotion copies;
-- no other writer owns the same preheat identity.
-
-The formal preheater is a bounded login-node network/IO process. Do not wrap it
-in Slurm, Docker, or Apptainer, and do not run a second writer against the same
-remote root.
+See [the AR lifecycle contract](history/codex-pce-research.md#evidence-and-stopping-boundaries).
 
 ## Retained Slurm Resource Contract
 
@@ -175,16 +154,14 @@ search: service-side tools bypass the command network sandbox. A successful
 socket probe alone is insufficient source-isolation acceptance; inspect the
 actual tool inventory and events in the authorized compute-node smoke.
 
-## Retained Entry Points
+## Submission and storage
 
-- Offline: `scripts/hpc_submit_batch.sh`, `scripts/hpc_resume_loop.py`, and
-  `scripts/hpc_supervisor_service.py` with a new approved run identity.
-- PolyBench PCE/PCCE: `scripts/hpc_submit_polybench_pce.sh` and
-  `scripts/hpc_submit_polybench_pcce.sh`.
-- SWE-Verified PCE/PCCE: `scripts/hpc_submit_swe_verified_pce.sh` and
-  `scripts/hpc_submit_swe_verified_pcce.sh`; their selection-scoped SIF
-  manifest must be frozen and base-commit verified before submission.
-- Read-only status: `scripts/hpc_run_status.py`.
+Use the [shared repository-PCE wrapper](../scripts/hpc_submit_swe_verified_pce.sh),
+the [Supervisor](../scripts/hpc_supervisor_service.py) and the
+[read-only status entry](../scripts/hpc_run_status.py). Use a clean checkout and
+the reviewed dataset/worker configuration. Retained optional methods recover
+through their recorded source and run identity.
+
 - Shared path and conservative submission-copy lifecycle:
   `scripts/hpc_runtime.py`. New supervisors opt in with `--reclaim-staging`
   and derive an experiment-specific staging directory from `job_name`.
@@ -204,21 +181,12 @@ actual tool inventory and events in the authorized compute-node smoke.
   field, not a reason to create more supervisors or run roots. Normally one
   phase is one Slurm array; an explicitly approved PCE storage window may use
   sequential bounded arrays within the same logical batch.
-- SWE-chat acquisition: `scripts/tools/login_swe_chat_preheat.py` and
-  `scripts/swe_chat_preheat_service.py`.
 
 Supervisor and read-only status use the shared fixed-depth batch/window state
 enumerator in `hpc_runtime.py`; do not recursively glob `hpc_tasks`, which also
 contains disposable repositories and virtual environments. Both use the
 existing cluster-specific modern login interpreter, not bare Iris `python3`.
 Status unavailability retains the existing wait/no-duplicate-submission policy.
-
-Authenticated SWE-chat repository recovery uses the same login-node supervisor,
-not Slurm. Iris must provide a mode-600 private file at
-`~/.config/vibe-coding-planning/github.env` that sets `GITHUB_TOKEN`. The
-recovery script sources it remotely with shell tracing disabled and passes the
-credential to Git only through a temporary AskPass helper; never place the
-token in a config, command argument, Git URL, submitted file, or log.
 
 Completed configs and evidence are not launch defaults. Any new experiment
 requires frozen inputs, a distinct run identity and directory, budget, stopping
@@ -322,11 +290,6 @@ waves. It does not change GEPA sampling or its all-results learning barrier.
 Retain byte/inode capacity acceptance for the actual window, not just its case
 count. The [RPG storage audit](knowledge/rpg-workspace-window-storage-audit-20261029.md)
 records measured footprints and the limits of that acceptance.
-
-Do not infer a quota defect solely from failures during the ULHPC-announced
-Scratch degradation window (17 September 20:00 through 18 September 10:00).
-Treat affected tasks as operationally incomplete and resubmit from durable
-scientific checkpoints or a separately frozen deficit manifest.
 
 Safe PCE must not run whole-repository aggressive Git garbage collection in
 each Agent phase. Agent-visible history is prepared once as a cache artifact

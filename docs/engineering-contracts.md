@@ -29,8 +29,8 @@ Agent unit: its subthreads share the SIF and its two turns preserve the existing
 Host Ref-validation/counter/Cur boundary. It does not change generic Slurm
 submission, retry or checkpoint ownership. Evidence-reading priority is an
 experimental adapter choice, not a Supervisor policy; see the
-[coordinator contract](safe-pce-ace-gepa.md#native-subagent-coordinator).
-The opt-in [whole-candidate reflection](safe-pce-ace-gepa.md#whole-candidate-codex-reflection)
+[coordinator contract](history/safe-pce-ace-gepa.md#native-subagent-coordinator).
+The opt-in [whole-candidate reflection](history/safe-pce-ace-gepa.md#whole-candidate-codex-reflection)
 arm replaces ACE's internal learning transaction with one Agent-authored full
 candidate. It reuses that same phase executor, Native boundary and lossless
 evidence writer; absence of ACE reports/counters is a declared method change,
@@ -176,7 +176,7 @@ are not Agent scientific outputs or scoring authority. Keep held-out case conten
 off the research mounts. Verify the bridge through the existing startup tool's
 `--workspace-write --preflight-only --pce-command` branch before inference;
 do not solve a missing connection by exposing the Host project or running
-evaluation in the Agent workspace. See [the method mapping](codex-pce-research.md#autoresearch-migration).
+evaluation in the Agent workspace. See [the method mapping](history/codex-pce-research.md#autoresearch-migration).
 
 Long AR evaluations reuse the local Supervisor and shared batch submitter.
 Completion is the configured count of atomic full guide evaluations; a normal
@@ -570,7 +570,7 @@ dispatch existing PCE executors/Workers, retain the top-level
 cases/repetitions in one array. A nested task root can hide active workers from
 the shared supervisor and cleanup checks even when individual tasks run correctly.
 Test that path/whole-wave contract through the real executor entry point.
-See [`safe-pce-ace-gepa.md`](safe-pce-ace-gepa.md) for the task-specific boundary.
+See [`safe-pce-ace-gepa.md`](history/safe-pce-ace-gepa.md) for the task-specific boundary.
 
 | Cluster | One-CPU task request |
 |---|---|
@@ -1152,7 +1152,7 @@ findings, per-operation checks and case-specific Level evidence. These remain
 versioned replay contracts, not current binary ACE requirements. Level and ACE
 utility counters were distinct even in those runs; counters never represented
 permanent rule severity. See the dated contracts in
-[offline-gepa-playbook-redesign.md](offline-gepa-playbook-redesign.md).
+[offline-gepa-playbook-redesign.md](archive/mixed-design/offline-gepa-playbook-redesign.md).
 
 The runner's top-level task string is part of the effective prompt. Check it
 alongside the selected prompt bundle; legacy task strings must not silently

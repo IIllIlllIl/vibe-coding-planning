@@ -1,11 +1,9 @@
 # Documentation Archive
 
-Documents below this boundary are historical and non-authoritative for the
-Behavioral research branch. Agents should not read them unless explicitly asked
-for historical audit, comparison, or reproduction.
-
-Reusable decisions have been extracted into `../knowledge/`. The archive keeps
-full original context so prior methodology and failure analysis remain auditable.
+Use this archive for superseded drafts, smoke notes, and operational
+diagnostics. Locate [formal runs](../history/README.md) through their separate
+history index. When reproducing an archived command, use the original source
+checkout and frozen invocation paths.
 
 | Directory | Contents |
 |---|---|

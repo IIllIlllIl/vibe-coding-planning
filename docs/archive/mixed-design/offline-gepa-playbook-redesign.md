@@ -9,7 +9,7 @@
 ## Current versus historical authority
 
 The current binary paired blocking-signal contract is
-[`paired-blocking-signal-learning.md`](paired-blocking-signal-learning.md).
+[`paired-blocking-signal-learning.md`](../../history/paired-blocking-signal-learning.md).
 Use that document and its linked frozen config for new work. The dated sections
 below preserve development provenance, including superseded Level, scoring,
 Reflection schemas and model choices. Their statements about "current" or "next"
@@ -34,7 +34,7 @@ or memory, without prompting it to run probes. This is a prompt instruction,
 not a new tool-level command filter.
 
 The original-run lineage recovery is described in
-[`paired-levels-v1-resume.md`](archive/integration/paired-levels-v1-resume.md). It retains v1's
+[`paired-levels-v1-resume.md`](../integration/paired-levels-v1-resume.md). It retains v1's
 candidate pool and first six iterations, replays the pending seventh draw and
 completed Agent evidence, then performs the normal eighth iteration. The v2
 Seed-based reconstruction is aborted provenance, not a continuation of v1.
@@ -1051,7 +1051,7 @@ Repo Checker and Repo Reflector now install verified Safe PCE history bundles
 before restoration. The whole wave checks bundle availability and integrity
 before submission; missing artifacts require preflight preparation. Agent jobs
 never fall back to legacy aggressive Git garbage collection. See
-[`engineering-contracts.md`](engineering-contracts.md) for the shared contract.
+[`engineering-contracts.md`](../../engineering-contracts.md) for the shared contract.
 
 Paired Reflection retains file-backed evidence mounted read-only at `/evidence`.
 The initial prompt points to the bundle; reading complete trajectories can still
@@ -1245,7 +1245,7 @@ fingerprinted files.
 
 The following records the historical ACE-near baseline and its runs. The
 prepared 2026-09-26 target/data/prompt update is specified separately in
-[Paired blocking-signal learning](paired-blocking-signal-learning.md). Existing
+[Paired blocking-signal learning](../../history/paired-blocking-signal-learning.md). Existing
 run authorities below are not retroactively changed.
 
 The next development baseline intentionally restarts from the atomic one-rule

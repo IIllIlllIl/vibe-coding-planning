@@ -32,7 +32,7 @@
 
 Historical documents remain useful for provenance and failure analysis. They
 are not authoritative for current ACE + Safe PCE behavior; current boundaries
-are restated in [`../offline-gepa-playbook-redesign.md`](../offline-gepa-playbook-redesign.md)
+are restated in [`../offline-gepa-playbook-redesign.md`](../archive/mixed-design/offline-gepa-playbook-redesign.md)
 and [`../safe-pce.md`](../safe-pce.md).
 
 ## First Clean Offline PCCE Stage
@@ -50,4 +50,4 @@ improves the official outcome. A guideline can identify one genuine plan
 inaccuracy while still making a harmful deployment decision or supplying
 insufficient revision feedback. Detailed evidence and the next-design
 requirements are frozen in
-[`offline-pcce-stage-findings.md`](offline-pcce-stage-findings.md).
+[`offline-pcce-stage-findings.md`](../history/offline-pcce-stage-findings.md).

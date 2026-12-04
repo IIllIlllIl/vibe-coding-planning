@@ -12,7 +12,8 @@ latest candidate, or estimated completion time.
 | `docs/README.md` | Documentation map and archive boundary | Method details or status summaries |
 | Method documents under `docs/` | Stable method contracts, evidence boundaries, scoring, retry/resume semantics, and reproducibility-relevant development findings | Queue state, iteration counters, ETAs, or “prepared/running” status |
 | Dataset documents | Cleaning policy, frozen manifests and counts, provenance, and known limitations | In-progress audit notes |
-| `docs/knowledge/` | Terminal findings whose evidence authority is frozen, including limitations that affect interpretation | Preliminary observations from an active run |
+| Operating references under `docs/knowledge/` | Reusable requirements and measured lessons that inform a maintained path | Default launch instructions for a dated run |
+| `docs/history/` and `output/catalog.json` | Formal run evidence, exact source and input identities, and selected acceptance records | Current launch authority |
 | `project_issues.md` | Unresolved methodological decisions, accepted constraints, and deferred risks | Operational task lists or run-progress tracking |
 | Frozen configs and manifests | Run identity, inputs, split, fingerprints, budget, stopping rule, resources, and incomplete policy | Scientific interpretation of results |
 | Runtime artifacts | Live and terminal execution state | General method documentation |
@@ -45,8 +46,9 @@ design, or reproducibility requirements.
 Before adding information to durable documentation, ask whether it remains
 useful after the current run and whether an authoritative artifact supports it.
 
-- Promote a terminal result to `docs/knowledge/` when it informs a research
-  claim or limitation. Record the frozen identity and interpretation boundary.
+- Place terminal results with their formal run in `docs/history/`. Promote an
+  enduring implementation lesson to the relevant current method or operating
+  reference. Record the frozen identity and interpretation boundary.
 - Promote a design decision to the relevant method document when it changes
   evidence flow, scoring, execution semantics, or reproducibility.
 - Record an unresolved methodological choice or known deferred risk in
@@ -62,22 +64,25 @@ and limitations belong in one knowledge or method document.
 
 ## Maintained Repository Surface
 
-Keep a research workflow in the ordinary navigation surface only while it is
-actively being developed or after it has had a formal run. A successful smoke
-alone does not qualify a superseded prototype. Archive its dedicated bindings
-and explanation, remove its obsolete execution route, and retain its source
-revision and evidence references for reproduction. Reusable execution/evidence
-components remain maintained when another retained workflow needs them.
+Keep an entry in ordinary navigation when a maintained operation uses it.
+Give it one owning document, a verified source baseline and a clear purpose.
+Current repairs may be listed with their acceptance status. A completed formal
+run belongs in the run index with its exact source, configurations and results.
+Put superseded drafts and narrow obsolete experiments in the archive.
+Shared components stay in place while a current flow or retained regression
+requires them. A dependency may stay at its working path without appearing as
+an operational entry.
 
 For one recurring operational goal, maintain one entry point and supply run
 differences as configuration. Archive completed date-specific wrappers rather
 than leaving them beside reusable tools. A missing static reference alone does
 not make a command-line tool obsolete; record its purpose in the owning index.
 
-Relocation must preserve frozen experimental bytes. Update current navigation
-and regression-test paths, but do not rewrite historical inputs to make an old
-experiment appear current. Archived launch identities are reproduced from
-their original source revision, not treated as new execution templates.
+Before moving code or configs, check the retained runtime and test references,
+including worker module strings, shell paths, and transitive YAML inputs.
+Preserve frozen bytes and recorded path identities. Reproduce historical
+launches from their original source revision and effective configuration.
+Verify that cleanup preserves the active cases, prompts and execution identities.
 
 Private helpers, diagnostics and source snapshots belong under ignored
 `.local/` directories. Before pruning stale worktree metadata, preserve its
