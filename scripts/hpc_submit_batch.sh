@@ -476,7 +476,7 @@ fi
 # regular directory copied during code sync.
 EFFECTIVE_ULHPC_CONFIG="$ULHPC_CONFIG"
 if [[ -n "$ULHPC_CONFIG" ]]; then
-  EFFECTIVE_ULHPC_CONFIG="$(mktemp "${TMPDIR:-/tmp}/vibe-ulhpc-config.XXXXXX.yaml")"
+  EFFECTIVE_ULHPC_CONFIG="$(mktemp "${TMPDIR:-/tmp}/vibe-ulhpc-config.XXXXXX")"
   chmod 600 "$EFFECTIVE_ULHPC_CONFIG"
   python - "$ULHPC_CONFIG" "$EFFECTIVE_ULHPC_CONFIG" \
     "$DATASET_SYNC_EXCLUDE" "$DATASET_FAMILY_SYNC_EXCLUDE" <<'PY'
