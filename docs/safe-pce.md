@@ -164,4 +164,5 @@ than a syntactic command-splitting claim.
 Reuse the same execution path in the acceptance smoke and the reviewed launch.
 Check actual worker restoration of base history, ordinary-user workspace copy,
 Codex launch, the exact Plan passed to Code, and the official evaluator receipt.
-See [HPC acceptance](hpc-submit.md) and the [shared contracts](engineering-contracts.md).
+See [HPC acceptance](hpc-submit.md), the [shared contracts](engineering-contracts.md),
+and the [accepted compute-node smoke receipts](history/repository-pce-smoke-acceptance-20261204.md).

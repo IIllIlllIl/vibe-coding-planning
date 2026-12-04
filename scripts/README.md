@@ -6,6 +6,7 @@ differences in the reviewed configuration. [HPC operations](../docs/hpc-submit.m
 | Operation | Maintained entry |
 | --- | --- |
 | Submit one repository Safe PCE controller slice | [hpc_submit_swe_verified_pce.sh](hpc_submit_swe_verified_pce.sh) → [run_swe_verified_pce_hpc.py](run_swe_verified_pce_hpc.py) |
+| Submit an opt-in Autoresearch or GEPA controller slice | [hpc_submit_batch.sh](hpc_submit_batch.sh), using `--autoresearch-config` or `--gepa-rules --gepa-config` on the selected source revision |
 | Run or inspect the persistent Supervisor | [hpc_supervisor_service.py](hpc_supervisor_service.py), using [hpc_resume_loop.py](hpc_resume_loop.py) and [hpc_runtime.py](hpc_runtime.py) |
 | Inspect a run without submitting work | [hpc_run_status.py](hpc_run_status.py) |
 | Prepare repository history or run no-model Base/Gold | [tools/prepare_swe_rpg_runtime.py](tools/prepare_swe_rpg_runtime.py), selecting history or calibration |
@@ -15,11 +16,12 @@ differences in the reviewed configuration. [HPC operations](../docs/hpc-submit.m
 | Review credential exposure in one explicit private run directory | [tools/review_credential_exposure.py](tools/review_credential_exposure.py) |
 | Reversibly consolidate old result files | [tools/consolidate_cold_results.py](tools/consolidate_cold_results.py) after reviewing the selection |
 
-The Live repair uses an already deployed, hash-verified source snapshot.
-The operation-specific transport belongs with that run's private provenance.
-The shared submission wrapper stays the maintained entry for a reviewed new
-identity. The shared wrapper selects the dataset from `mode` in `--config`.
-The legacy wrapper environment override remains an optional mode assertion.
+The shared repository-PCE wrapper selects the dataset from `mode` in `--config`.
+`VIBE_PCE_CONFIG_MODE` is an optional assertion for callers that supply it.
+Use the shared Supervisor for reviewed new identities. The deployed Live v7
+transport belongs to that run's provenance. The
+[post-refactor acceptance record](../docs/history/repository-pce-smoke-acceptance-20261204.md)
+identifies the exact source used by each smoke.
 
 The current windowed SIF preheat implementation is
 [hpc_submit_swe_bench_pro_preheat_smoke.sh](hpc_submit_swe_bench_pro_preheat_smoke.sh).

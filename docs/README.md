@@ -30,6 +30,8 @@ Read these when the corresponding subsystem changes.
 ## Historical material
 
 [Formal runs and their original versions](history/README.md) are the reference
-for **what was executed and what it established**. [Archives](archive/README.md)
+for **what was executed and what it established**, including the
+[post-refactor HPC smoke evidence](history/repository-pce-smoke-acceptance-20261204.md).
+[Archives](archive/README.md)
 retain superseded development material. The [artifact index](../output/README.md)
 locates run directories while job status and checkpoint files own live progress.

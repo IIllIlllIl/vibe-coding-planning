@@ -8,6 +8,7 @@ Private run evidence stays in its retained storage location.
 
 | Run or family | Evidence and version authority |
 | --- | --- |
+| Repository PCE refactor, 2026-12-04 | [Four HPC smoke acceptances](repository-pce-smoke-acceptance-20261204.md) record the exercised phases and exact source revisions. The [catalog](../../output/catalog.json) locates the frozen inputs and terminal results. |
 | RPG AR8 and clean GEPA20 | [Terminal comparison](ar8-gepa20-learning-comparison-20261120.md) links both frozen configs and exact HPC run IDs. [AR method](codex-pce-research.md) and [RPG data contract](swe-rpg-learning-data.md) record the scope and original assets. |
 | Safe PCE learning | [Task-only ACE and GEPA](safe-pce-ace-gepa.md) records the opt-in learning methods, transport lineage, and links to their run bindings. |
 | Pro v2 GEPA12 and Native GEPA8 | The [catalog](../../output/catalog.json) identifies the interrupted runs and the local validation summary. Read both terminal boundaries with the observed candidate scores. |

@@ -28,7 +28,9 @@ locates the evidence for other methods and historical executions.
    do not exercise agent startup.
 
 Read [engineering contracts](engineering-contracts.md#repository-pce-dataset-bindings)
-for workspace, evidence and resource requirements.
+for workspace, evidence and resource requirements. The
+[post-refactor acceptance record](history/repository-pce-smoke-acceptance-20261204.md)
+identifies the observed coverage and exact source revisions for the four smokes.
 
 ## Credentials And Connectivity
 
@@ -58,6 +60,12 @@ For shared repository PCE, pass one reviewed configuration. Its `mode` selects
 the dataset and the Planner and Coder select their credential requirements.
 Native-only PCE uses the configured Codex authentication files. A PCE with an
 API-key role sources the private provider environment on HPC.
+
+An authentication error can surface during Native CLI configuration loading,
+including while the startup check parses the source-policy hooks. Review the
+retained preflight diagnosis. For an expired or reused refresh token, renew the
+private Iris login before continuing. Follow the existing recovery rules for
+the affected run and retain its original failure receipts.
 
 Sandbox DNS, timeout, or SSH failures are not evidence of a real ULHPC problem.
 Repeat an important read-only check with approved network access before
@@ -164,17 +172,42 @@ actual tool inventory and events in the authorized compute-node smoke.
 Use the [shared repository-PCE wrapper](../scripts/hpc_submit_swe_verified_pce.sh),
 the [Supervisor](../scripts/hpc_supervisor_service.py) and the
 [read-only status entry](../scripts/hpc_run_status.py). Use a clean checkout and
-the reviewed dataset/worker configuration. Retained optional methods recover
-through their recorded source and run identity.
+the reviewed dataset/worker configuration. For the opt-in AR and GEPA paths,
+use the [batch wrapper](../scripts/hpc_submit_batch.sh) from the selected source
+revision with the corresponding runtime YAML.
+
+Start the Supervisor with the reviewed launch YAML after HPC authorization.
+Inspect standalone PCE with its runtime YAML and the canonical remote run root.
+Use the method-specific terminal records above for AR and GEPA.
+
+```bash
+conda run --no-capture-output -n mini-swe python scripts/hpc_supervisor_service.py start --launch-config PATH_TO_SUPERVISOR_YAML
+conda run -n mini-swe python scripts/hpc_run_status.py --config PATH_TO_RUNTIME_YAML \
+  --remote-run-root /scratch/users/IRIS_USER/vibe-coding-planning/run_state
+```
+
+Independent approved runs can overlap under Slurm. Give each run a distinct
+Supervisor session, job name, and run directory so its staged source and
+writable state remain isolated. Preserve the approved worker concurrency and
+reuse the immutable SIF and input caches. The standalone wrapper serializes
+the local `ulhpc-submit` handoff within a checkout.
+
+When `ulhpc-submit` reports a file-count mismatch for excluded paths, compare
+its manifest exclusions with the rsync filters. Use an equivalent basename
+pattern for a uniquely named excluded file if the installed manifest checker
+matches basenames. Apply this to the launch-local connection configuration and
+retain the integrity check.
 
 - Shared path and conservative submission-copy lifecycle:
   `scripts/hpc_runtime.py`. New supervisors opt in with `--reclaim-staging`
   and derive an experiment-specific staging directory from `job_name`.
-  Workflows that materialize disposable repository copies may additionally opt
-  in with `--reclaim-workspaces`; it runs only after status confirms that no
-  Controller or worker is active and removes only exact per-attempt
-  `workspaces` directories. Checkpoints, trajectories, outputs, failure
-  records, Slurm logs, SIFs, and shared history bundles are retained.
+  Run roots with a verified top-level `run_manifest.json` may additionally
+  use `--reclaim-workspaces`. After all Controllers and workers stop, it
+  removes exact per-attempt `workspaces` directories and retains checkpoints,
+  trajectories, outputs, failures, Slurm logs, SIFs, and shared history bundles.
+  For AR roots whose terminal record is `private/research_exit.json`, use the
+  [reviewed retention workflow](knowledge/hpc-result-retention.md) for run
+  artifacts and the Supervisor's staging cleanup for submission copies.
   With separate repository-PCE preparation, complete `prepared_repository`
   handoffs survive routine idle cleanup until consumed. Terminal cleanup may
   additionally reclaim them through `include_prepared=True`, only after all

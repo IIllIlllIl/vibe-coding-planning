@@ -5,8 +5,10 @@
 The maintained operational path is repository Safe PCE, using the shared
 Planner, independent Coder, official evaluator, and Slurm lifecycle. Verified,
 RPG, Pro v2 and Live bindings share this path through their own case and
-evaluator definitions. The current Live MultiLang binding is in repair and
-acceptance. [Safe PCE contract](safe-pce.md) [Operational entries](../scripts/README.md)
+evaluator definitions. The Live MultiLang binding holds the frozen 143-task
+cohort. Acceptance evidence covers the case selection recorded for each smoke.
+[Safe PCE contract](safe-pce.md) [Operational entries](../scripts/README.md)
+[Post-refactor smoke evidence](history/repository-pce-smoke-acceptance-20261204.md)
 
 Keep shared Agent isolation, image verification, base history, storage,
 checkpoints and evidence handling in the main code tree. Source required by an
@@ -16,9 +18,11 @@ working path until the dependency is removed and verified.
 ## Research and reproduction
 
 AR, GEPA, checklist ACE, paired blocking signals, PCCE and fixed-Plan
-evaluation are explicitly selected workflows. Their reusable components and
-regressions may remain present. For a new use, confirm the method, its inputs,
-and the closest successful formal baseline. [Formal run history](history/README.md)
+evaluation are explicitly selected workflows. RPG Autoresearch uses the shared
+PCE worker with its own guide-evaluation and finalization contract. Pro v2
+Native GEPA with file-backed reflection uses its dedicated source branch. For
+a new use, confirm the method, source revision, frozen inputs, and closest
+successful baseline. [Formal run history](history/README.md)
 
 Frozen source revisions, selections, effective prompts, image receipts and
 runtime artifacts define the original experiment. Keep those bindings in the

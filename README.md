@@ -14,9 +14,13 @@ records under their own evidence and split contracts.
   results for audits and reproduction.
 - [Research decisions](project_issues.md) records method questions and constraints.
 
-The current dataset work is SWE-bench Live MultiLang. Its 143-task config is in
-repair and acceptance. Use the same Safe PCE worker for the small compute-node
-smoke and the reviewed run. [Launch and acceptance requirements](docs/hpc-submit.md)
+The current dataset work is SWE-bench Live MultiLang. The post-refactor HPC
+smoke accepted one Live case, one standalone Pro v2 case, a two-round RPG
+Autoresearch run, and one Native GEPA iteration from its dedicated source
+branch. Use the same worker path for a reviewed larger run and apply the
+acceptance checks to its selected cases and exact staged source.
+[Smoke evidence](docs/history/repository-pce-smoke-acceptance-20261204.md)
+[Launch and acceptance requirements](docs/hpc-submit.md)
 
 ## Local validation
 

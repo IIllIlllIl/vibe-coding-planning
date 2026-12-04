@@ -22,6 +22,39 @@
       "checkpoint_tree": "hpc_tasks/pce"
     }
   },
+  "acceptance_runs": {
+    "repository_pce_refactor_20261204": {
+      "analysis": "docs/history/repository-pce-smoke-acceptance-20261204.md",
+      "live_pce": {
+        "source_revision": "cb93f28c12710303140cfe1aa3b6f248b6d2c9e7",
+        "config_at_source_revision": "configs/e2e-live-pce-20261204-auth2.yaml",
+        "frozen_input": "output/SWE-bench-Live/e2e-live-pce-20261204-inputs",
+        "run_directory_under_hpc_root": "output/SWE-bench-Live/e2e-live-pce-20261204-auth2",
+        "terminal_slurm_job": 6479682
+      },
+      "pro_v2_pce": {
+        "source_revision": "cb93f28c12710303140cfe1aa3b6f248b6d2c9e7",
+        "config_at_source_revision": "configs/e2e-pro-v2-pce-20261204-auth2.yaml",
+        "frozen_input": "output/SWE-bench_Pro/e2e-pro-v2-pce-20261204-inputs",
+        "run_directory_under_hpc_root": "output/SWE-bench_Pro/e2e-pro-v2-pce-20261204-auth2",
+        "terminal_slurm_job": 6479688
+      },
+      "rpg_ar": {
+        "source_revision": "cb93f28c12710303140cfe1aa3b6f248b6d2c9e7",
+        "config_at_source_revision": "configs/e2e-rpg-ar-20261204-auth2.yaml",
+        "frozen_input": "output/SWE-RPG/e2e-rpg-ar-20261204-inputs",
+        "run_directory_under_hpc_root": "output/SWE-RPG/e2e-rpg-ar-20261204-auth2",
+        "terminal_slurm_job": 6479787
+      },
+      "pro_v2_native_gepa": {
+        "source_revision": "98d69b310596348c54d7fcf69f7a58a3cde70f6d",
+        "config_at_source_revision": "configs/e2e-pro-v2-native-gepa-20261204-auth2.yaml",
+        "frozen_input": "output/SWE-bench_Pro/e2e-pro-v2-native-gepa-20261204-inputs",
+        "run_directory_under_hpc_root": "output/SWE-bench_Pro/e2e-pro-v2-native-gepa-20261204-auth2",
+        "terminal_slurm_job": 6479775
+      }
+    }
+  },
   "historical_runs": {
     "rpg_ar8": {
       "config": "configs/autoresearch_pce_rpg_formal8_v1_20261118.yaml",
