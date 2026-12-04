@@ -377,6 +377,7 @@ def test_shared_job_credentials_match_native_and_mixed_agent_selection(tmp_path)
     def script(config):
         return build_array_script(config=config, batch_dir=tmp_path, indices=[0], attempt=1)
     assert "DEEPSEEK_API_KEY" not in script(native)
+    assert 'source "${ENV_FILE}"' not in script(native)
     mixed = replace(native, code=ds.code, agent_backends={"plan": native.agent_backends["plan"]})
     assert 'test -n "${DEEPSEEK_API_KEY:-}"' in script(mixed)
 

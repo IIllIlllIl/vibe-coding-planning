@@ -18,8 +18,8 @@ differences in the reviewed configuration. [HPC operations](../docs/hpc-submit.m
 The Live repair uses an already deployed, hash-verified source snapshot.
 The operation-specific transport belongs with that run's private provenance.
 The shared submission wrapper stays the maintained entry for a reviewed new
-identity. The dataset mode is selected through
-[VIBE_PCE_CONFIG_MODE](hpc_submit_swe_verified_pce.sh).
+identity. The shared wrapper selects the dataset from `mode` in `--config`.
+The legacy wrapper environment override remains an optional mode assertion.
 
 The current windowed SIF preheat implementation is
 [hpc_submit_swe_bench_pro_preheat_smoke.sh](hpc_submit_swe_bench_pro_preheat_smoke.sh).

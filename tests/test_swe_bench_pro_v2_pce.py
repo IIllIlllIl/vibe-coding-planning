@@ -63,16 +63,26 @@ def source(tmp_path, *, languages=("python", "python")):
 
 def configuration(tmp_path, **source_options):
     snapshot, images, official, rows = source(tmp_path, **source_options)
-    raw = yaml.safe_load(Path("configs/safe_pce_ace_verified_smoke_source_v1_20261022.yaml").read_text())
-    raw["mode"] = "swe_bench_pro_v2_pce"
-    raw["paths"].update(dataset_snapshot=str(snapshot), image_manifest=str(images),
-        selection_manifest=str(snapshot / "selection.json"), run_dir=str(tmp_path / "run"),
-        code_prompt_source_config="configs/prompts/safe_pce_code_split_v1.yaml")
-    raw["container"]["network_disabled"] = True
-    raw["docker"]["workdir"] = "/app"
-    raw["code"]["submission_protocol"] = "split_code_test_v1"
-    raw["hpc"].pop("max_running_array_tasks", None)
     path = tmp_path / "pce.yaml"
+    model = {"model": "pce-fixture", "api_base": "https://example.invalid", "thinking": "disabled"}
+    raw = {
+        "mode": "swe_bench_pro_v2_pce",
+        "paths": {
+            "dataset_snapshot": str(snapshot),
+            "image_manifest": str(images),
+            "selection_manifest": str(snapshot / "selection.json"),
+            "run_dir": str(tmp_path / "run"),
+            "plan_prompt_source_config": "configs/prompts/swe_verified_safe_pce_planner_v6_anchor_ablation_20260913.yaml",
+            "code_prompt_source_config": "configs/prompts/safe_pce_code_split_v1.yaml",
+        },
+        "prompts": {},
+        "plan": {**model, "temperature": 1.0, "submission_protocol": "direct_human_markdown_v5"},
+        "code": {**model, "submission_protocol": "split_code_test_v1"},
+        "docker": {"workdir": "/app"},
+        "container": {"sif_cache_dir": str(tmp_path / "sif-cache"), "network_disabled": True},
+        "hpc": {"submit": False, "worker_config_path": str(path)},
+        "evaluator": {"slurm_timeout_outcome": "unknown"},
+    }
     path.write_text(yaml.safe_dump(raw))
     return load_pro_v2_pce_config(path, require_api_keys=False), official, rows
 

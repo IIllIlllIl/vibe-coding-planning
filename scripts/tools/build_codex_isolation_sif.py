@@ -18,7 +18,7 @@ import time
 
 from src.environment.apptainer_env import _image_to_sif_name
 from src.optimization.hpc.task_batch import atomic_json
-from src.optimization.playbook_hpc_executor import _file_sha256
+from src.swe_verified_pce.dataset import file_sha256 as _file_sha256
 
 
 @contextmanager

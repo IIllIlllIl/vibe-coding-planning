@@ -14,7 +14,6 @@ from pathlib import Path
 import yaml
 
 from src.agents.planning_artifact import PLANNING_ARTIFACT_INSTRUCTIONS, PLANNING_GUIDE_INSTRUCTIONS
-from src.optimization.behavioral_hybrid import checker_projection
 
 
 def sha256(path: Path) -> str:
@@ -113,8 +112,11 @@ def materialize_pce_config(base, artifact: dict | str, directory: Path, *, repet
             instance += "\n<planning_artifact>{{ planning_rules }}</planning_artifact>\n"
         instructions = PLANNING_GUIDE_INSTRUCTIONS if isinstance(artifact, str) else PLANNING_ARTIFACT_INSTRUCTIONS
         raw["prompts"]["plan_instance"] = instance + "\n" + instructions
-        raw["planning_rules"] = (artifact if isinstance(artifact, str)
-                                 else json.dumps(checker_projection(artifact), ensure_ascii=False))
+        if isinstance(artifact, str):
+            raw["planning_rules"] = artifact
+        else:
+            from src.optimization.behavioral_hybrid import checker_projection
+            raw["planning_rules"] = json.dumps(checker_projection(artifact), ensure_ascii=False)
     # Repetition comes from the optimizer contract, never a historical 77x2
     # selection. All independent physical units remain one existing PCE array.
     if raw["mode"] == "polybench_pce":

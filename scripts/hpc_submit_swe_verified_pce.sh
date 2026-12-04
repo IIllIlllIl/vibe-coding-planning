@@ -13,14 +13,18 @@ MEM="4G"
 REMOTE_DIR="~/hpc_runs/vibe-swe-verified-pce"
 REMOTE_DATASET_DIR="~/hpc_datasets/vibe-coding-planning"
 REMOTE_RUN_DIR="~/hpc_run_state/vibe-coding-planning"
-REMOTE_ENV_FILE="~/.config/vibe-coding-planning/deepseek.env"
+REMOTE_ENV_FILE=""
 REMOTE_APPTAINER_CACHE_DIR=""
 REMOTE_APPTAINER_TMP_DIR=""
 REMOTE_APPTAINER_SIF_CACHE_DIR=""
 ULHPC_CONFIG=""
 REQUIRE_CLEAN=0
-EXPECTED_MODE="${VIBE_PCE_CONFIG_MODE:-swe_verified_pce}"
+EXPECTED_MODE="${VIBE_PCE_CONFIG_MODE:-}"
 RUNNER_SCRIPT="${VIBE_PCE_RUNNER_SCRIPT:-scripts/run_swe_verified_pce_hpc.py}"
+# Historical wrappers with their own controller retain their mode assertion.
+if [[ -z "$EXPECTED_MODE" && -n "${VIBE_PCE_RUNNER_SCRIPT:-}" ]]; then
+  EXPECTED_MODE=swe_verified_pce
+fi
 SUBMIT_LABEL="${VIBE_PCE_SUBMIT_LABEL:-swe-verified-pce-submit}"
 EVALUATOR_REPAIR_ID=""
 EVALUATOR_REPAIR_INSTANCES=()
@@ -31,7 +35,7 @@ Usage:
   bash scripts/hpc_submit_swe_verified_pce.sh --config PATH [options]
 
 Required:
-  --config PATH             mode: swe_verified_pce runtime config
+  --config PATH             repository Safe PCE config; its mode selects the dataset
 
 Options:
   --job-name NAME           controller job name
@@ -127,16 +131,28 @@ if [[ -z "$ULHPC_CONFIG" ]]; then
   ULHPC_CONFIG="$REPO_ROOT/configs/ulhpc_submit.yaml"
 fi
 
-VALUES="$(conda run --no-capture-output -n mini-swe python - "$CONFIG_ABS" "$EXPECTED_MODE" <<'PY'
+VALUES="$(conda run --no-capture-output -n mini-swe python - "$REPO_ROOT" "$CONFIG_ABS" "$EXPECTED_MODE" "$RUNNER_SCRIPT" <<'PY'
 import os
 import sys
 from pathlib import Path
 import yaml
 
-path = Path(sys.argv[1])
+repo_root, path = map(Path, sys.argv[1:3])
+expected_mode, runner = sys.argv[3:]
+sys.path.insert(0, str(repo_root))
+from src.agents.runtime import credential_envs
+from src.pce_dataset import repository_pce_dataset
+
 data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-if data.get("mode") != sys.argv[2]:
-    raise SystemExit("config mode must be " + sys.argv[2])
+mode = data.get("mode")
+if expected_mode and mode != expected_mode:
+    raise SystemExit("config mode must be " + expected_mode)
+if runner == "scripts/run_swe_verified_pce_hpc.py":
+    repository_pce_dataset(mode)
+    names = credential_envs(data[role] for role in ("plan", "code"))
+    print("remote_env_file=" + str((data.get("hpc") or {}).get("remote_env_file", "")))
+else:
+    names = ("DEEPSEEK_API_KEY",)
 root = path.parents[1] if path.parent.name == "configs" else Path.cwd()
 def resolve(value):
     candidate = Path(os.path.expandvars(str(value))).expanduser()
@@ -150,6 +166,9 @@ print("dataset_snapshot=" + str(resolve(paths["dataset_snapshot"])))
 print("image_manifest=" + str(resolve(paths["image_manifest"])))
 print("run_dir=" + str(resolve(paths["run_dir"])))
 print("sif_cache_dir=" + str(container["sif_cache_dir"]))
+print("mode=" + mode)
+for name in names:
+    print("credential_env=" + name)
 PY
 )"
 
@@ -157,12 +176,17 @@ DATASET_SNAPSHOT=""
 IMAGE_MANIFEST=""
 RUN_DIR=""
 CONFIG_SIF_CACHE_DIR=""
+CONFIG_REMOTE_ENV_FILE=""
+CREDENTIAL_ENVS=()
 while IFS='=' read -r KEY VALUE; do
   case "$KEY" in
     dataset_snapshot) DATASET_SNAPSHOT="$VALUE" ;;
     image_manifest) IMAGE_MANIFEST="$VALUE" ;;
     run_dir) RUN_DIR="$VALUE" ;;
     sif_cache_dir) CONFIG_SIF_CACHE_DIR="$VALUE" ;;
+    remote_env_file) CONFIG_REMOTE_ENV_FILE="$VALUE" ;;
+    mode) DATASET_MODE="$VALUE" ;;
+    credential_env) CREDENTIAL_ENVS+=("$VALUE") ;;
   esac
 done <<< "$VALUES"
 
@@ -227,6 +251,24 @@ if [[ -n "$EVALUATOR_REPAIR_ID" ]]; then
   done
 fi
 
+REMOTE_CREDENTIAL_SETUP=""
+if [[ ${#CREDENTIAL_ENVS[@]} -gt 0 ]]; then
+  REMOTE_ENV_FILE="${REMOTE_ENV_FILE:-${CONFIG_REMOTE_ENV_FILE:-\~/.config/vibe-coding-planning/deepseek.env}}"
+  printf -v REMOTE_ENV_FILE_ARG '%q' "$REMOTE_ENV_FILE"
+  REMOTE_CREDENTIAL_SETUP=$(cat <<EOF
+REMOTE_ENV_FILE=$REMOTE_ENV_FILE_ARG
+if [[ "\$REMOTE_ENV_FILE" == "~/"* ]]; then
+  REMOTE_ENV_FILE="\$HOME/\${REMOTE_ENV_FILE#\~/}"
+fi
+set +x
+source "\$REMOTE_ENV_FILE"
+EOF
+)
+  for NAME in "${CREDENTIAL_ENVS[@]}"; do
+    REMOTE_CREDENTIAL_SETUP+=$'\n'"test -n \"\${${NAME}:-}\" || exit 2"
+  done
+fi
+
 REMOTE_SCRIPT=$(cat <<EOF
 set -euo pipefail
 export APPTAINER_CACHEDIR="$REMOTE_APPTAINER_CACHE_DIR"
@@ -242,13 +284,7 @@ fi
 export VIBE_PROJECT_GIT_HEAD
 echo "[pce-controller] controller_git_head=\$VIBE_CONTROLLER_GIT_HEAD run_git_head=\$VIBE_PROJECT_GIT_HEAD"
 mkdir -p "\$APPTAINER_CACHEDIR" "\$APPTAINER_TMPDIR"
-REMOTE_ENV_FILE="$REMOTE_ENV_FILE"
-if [[ "\$REMOTE_ENV_FILE" == "~/"* ]]; then
-  REMOTE_ENV_FILE="\$HOME/\${REMOTE_ENV_FILE#\~/}"
-fi
-set +x
-source "\$REMOTE_ENV_FILE"
-test -n "\${DEEPSEEK_API_KEY:-}" || exit 2
+$REMOTE_CREDENTIAL_SETUP
 $REMOTE_RUNNER_COMMAND
 EOF
 )
@@ -271,6 +307,7 @@ CMD+=(-- bash -c "$REMOTE_SCRIPT")
 
 echo "[$SUBMIT_LABEL] mode=$([[ $SUBMIT -eq 1 ]] && echo submit || echo dry-run)"
 echo "[$SUBMIT_LABEL] config=$CONFIG_REL"
+echo "[$SUBMIT_LABEL] dataset_mode=$DATASET_MODE"
 echo "[$SUBMIT_LABEL] dataset=$DATASET_REL"
 echo "[$SUBMIT_LABEL] run=$RUN_REL"
 echo "[$SUBMIT_LABEL] controller_resources=$CPUS CPU/$MEM/$TIME_LIMIT"

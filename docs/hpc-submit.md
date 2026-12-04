@@ -54,6 +54,11 @@ That review is independent of Slurm/learning and cannot block a run based on a
 credential-shaped keyword. Known auth failures and source-policy integrity
 errors retain their established operational failure handling.
 
+For shared repository PCE, pass one reviewed configuration. Its `mode` selects
+the dataset and the Planner and Coder select their credential requirements.
+Native-only PCE uses the configured Codex authentication files. A PCE with an
+API-key role sources the private provider environment on HPC.
+
 Sandbox DNS, timeout, or SSH failures are not evidence of a real ULHPC problem.
 Repeat an important read-only check with approved network access before
 diagnosing Iris, VPN, SSH, or credentials.

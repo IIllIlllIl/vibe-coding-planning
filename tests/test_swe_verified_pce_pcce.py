@@ -130,6 +130,31 @@ def test_safe_pce_submit_preserves_scientific_run_git_identity() -> None:
     assert 'export VIBE_PROJECT_GIT_HEAD' in script
 
 
+def test_live_pce_loads_with_only_its_role_prompt_templates(tmp_path) -> None:
+    from src.swe_live_pce import load_config
+
+    relative_config = Path("configs/swe_live_multilang_143_pce_v1.yaml")
+    raw = yaml.safe_load((REPO_ROOT / relative_config).read_text())
+    for key in ("plan_prompt_source_config", "code_prompt_source_config"):
+        relative = Path(raw["paths"][key])
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((REPO_ROOT / relative).read_bytes())
+    selection = tmp_path / raw["paths"]["selection_manifest"]
+    selection.parent.mkdir(parents=True)
+    selection.write_text(json.dumps({"schema_version": 1,
+                                    "selected_instance_ids": ["owner__repo-1"]}))
+    config_path = tmp_path / relative_config
+    config_path.write_bytes((REPO_ROOT / relative_config).read_bytes())
+
+    config = load_config(config_path, require_api_keys=False)
+    assert config.mode == "swe_live_pce" and config.instance_ids == ("owner__repo-1",)
+    assert config.plan_submission_protocol == "direct_human_markdown_v5"
+    assert config.code_submission_protocol == "split_code_test_v1"
+    assert config.plan_prompt and config.code_prompt
+    assert config.agent_network_disabled and not config.hpc.submit
+
+
 def test_recovered_plan_executor_preloads_identity_bound_plan_checkpoint(
     tmp_path: Path, monkeypatch
 ) -> None:

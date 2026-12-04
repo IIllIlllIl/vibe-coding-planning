@@ -283,6 +283,7 @@ def build_array_script(
     if not indices:
         raise ValueError(f"{label} array requires at least one task")
     hpc = config.hpc
+    credential_names = () if preparation_only else _credential_envs(config)
     config_path = hpc.worker_config_path
     if not config_path:
         raise ValueError("hpc.worker_config_path is required")
@@ -306,12 +307,12 @@ def build_array_script(
         "set +x",
         f"module load {shlex.quote(hpc.python_module)}",
         f"module load {shlex.quote(hpc.container_module)}",
-        *([] if preparation_only else [
+        *([
             f"ENV_FILE={shlex.quote(hpc.remote_env_file)}",
             'ENV_FILE="${ENV_FILE/#\\~/$HOME}"',
             'source "${ENV_FILE}"',
-            *[f'test -n "${{{name}:-}}" || exit 2' for name in _credential_envs(config)],
-        ]),
+            *[f'test -n "${{{name}:-}}" || exit 2' for name in credential_names],
+        ] if credential_names else []),
         f"BATCH_DIR={shlex.quote(str(batch_dir))}",
         'TASK_ID="$(printf "%04d" "${SLURM_ARRAY_TASK_ID}")"',
         f"ATTEMPT={attempt}",

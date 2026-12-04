@@ -13,8 +13,7 @@ from src.environment.apptainer_env import ApptainerEnvironment, ApptainerSifCach
 from src.environment.docker_env import configure_docker_capacity
 from src.environment.repository_history import RepositoryHistoryCache
 from src.optimization.hpc.task_batch import atomic_json
-from src.polybench_pce.config import load_polybench_pce_config
-from src.polybench_pce.dataset import file_sha256, load_polybench_pce_cases
+from src.swe_verified_pce.dataset import file_sha256
 
 
 def main() -> int:
@@ -31,6 +30,9 @@ def main() -> int:
     if type(git_only) is not bool:
         raise ValueError("execution.history_copy_git_metadata_only must be a boolean")
     if mode == "polybench_pce":
+        from src.polybench_pce.config import load_polybench_pce_config
+        from src.polybench_pce.dataset import load_polybench_pce_cases
+
         config = load_polybench_pce_config(args.config, require_api_keys=False)
         load_cases = load_polybench_pce_cases
     else:
@@ -76,9 +78,9 @@ def main() -> int:
             config.container.sif_cache_dir, capacity
         ).sif_path(case.image.requested_ref)
         if sif != expected_path or not sif.is_file():
-            raise RuntimeError(f"frozen PolyBench SIF is missing: {instance_id}")
+            raise RuntimeError(f"frozen SIF is missing: {instance_id}")
         if sif.stat().st_size != case.image.sif_bytes or file_sha256(sif) != case.image.sif_sha256:
-            raise RuntimeError(f"frozen PolyBench SIF identity differs: {instance_id}")
+            raise RuntimeError(f"frozen SIF identity differs: {instance_id}")
         existing = cache.validate(
             sif_sha256=case.image.sif_sha256, base_commit=case.base_commit
         )
