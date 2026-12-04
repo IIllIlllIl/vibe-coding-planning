@@ -45,6 +45,7 @@ class OfflineSearchConfig(SearchConfig):
     """Offline-only search semantics layered over shared GEPA settings."""
 
     train_case_repetitions: int = 1
+    ce_repetitions: int = 1
 
 
 @dataclass(frozen=True)
@@ -264,7 +265,12 @@ def load_optimization_config(
         train_case_repetitions=int(
             search_data.get("train_case_repetitions", 1)
         ),
+        ce_repetitions=search_data.get("ce_repetitions", 1),
     )
+    if type(search.ce_repetitions) is not int or search.ce_repetitions < 1:
+        raise ValueError("search.ce_repetitions must be a positive integer")
+    if search.ce_repetitions > 1 and (not pce_learning or search.train_case_repetitions != 1):
+        raise ValueError("search.ce_repetitions requires Safe PCE and train_case_repetitions=1")
     if min(
         search.max_metric_calls,
         search.projection_metric_calls,

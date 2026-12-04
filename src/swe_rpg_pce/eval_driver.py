@@ -18,7 +18,12 @@ def grade(input_dir, output_dir):
     status, parser = official.run_parser(task["log_parser"], text)
     report = official.status_to_report(task, status)
     result = {"parser": parser, "test_status": status, "report": report}
-    (output_dir / "parsed.json").write_text(json.dumps(result, ensure_ascii=False, indent=2))
+    # Some test identifiers contain a lone surrogate from a JavaScript
+    # fixture. JSON escapes it without changing the name used for scoring.
+    (output_dir / "parsed.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2),
+        encoding="utf-8", errors="backslashreplace",
+    )
     return result
 
 

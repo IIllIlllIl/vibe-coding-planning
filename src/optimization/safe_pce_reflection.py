@@ -27,6 +27,10 @@ def write_reflection_evidence(root, payload, limits):
     atomic_json(root / "parent.json", payload["parent"])
     atomic_json(root / "limits.json", limits.agent_view())
     write_training_record_index(root, payload["records"])
+    ce_evidence = (" Records with ce_summary group independent Code/Evaluate observations from one exact Plan. "
+                   "Compare the Coder behavior, patches and verifier evidence before attributing disagreement "
+                   "or shared failure to the Plan; leave unsupported causes uncertain."
+                   if any("ce_summary" in row for row in payload["records"]) else "")
     atomic_json(root / "manifest.json", {
         "schema_version": 1,
         "purpose": "Training evidence for complete planning-checklist replacement",
@@ -36,7 +40,8 @@ def write_reflection_evidence(root, payload, limits):
             "records.json": "Training case field paths and lossless PCE views: planner_input is the "
                             "decision-time task; pce_runs contains exact Plans, Planner/Coder trajectories, "
                             "patches and official outcomes; score summarizes those outcomes. "
-                            "Retrospective diagnostics, when present, are learning-only references."},
+                            "Retrospective diagnostics, when present, are learning-only references."
+                            + ce_evidence},
         "files": [{"path": str(path.relative_to(root)), "bytes": path.stat().st_size}
                   for path in sorted(root.rglob("*")) if path.is_file() and path.name != "manifest.json"]})
 
@@ -86,12 +91,15 @@ def run_reflection_phase(config, payload, attempt_dir, *, retry_feedback="",
     boundary = CodexSIFExecution(require_evidence_sif(config), evidence,
         output_files=("candidate_response.json",), tool_network_disabled=True)
     trajectory, raw = [], None
+    request = "The file structure and complete evidence inventory are in /evidence/manifest.json. "
+    if not payload["parent"]["checklist"]:
+        request += ("The parent checklist is empty. These Planner runs had no checklist or "
+                    "application instructions. Use the training records to create the first checklist. ")
     try:
         with conversation_factory(model_config=model, container=boundary, attempt_dir=attempt_dir) as session:
             try:
                 raw, trace = session.call_json(system=prompt,
-                    user="The file structure and complete evidence inventory are in /evidence/manifest.json. "
-                         + retry_feedback,
+                    user=request + retry_feedback,
                     task="Return the complete improved planning checklist as a JSON object.",
                     output_filename="candidate_response.json")
                 trajectory.extend(trace)
@@ -112,16 +120,18 @@ def run_reflection_phase(config, payload, attempt_dir, *, retry_feedback="",
 
 class FullCandidateProposer:
     """GEPA custom proposer; no ACE operations or model-authored bookkeeping."""
-    def __init__(self, phase, limits, *, trace_dir=None, abort_on_failure=False):
+    def __init__(self, phase, limits, *, trace_dir=None, abort_on_failure=False, empty_seed=None):
         self.phase, self.limits = phase, limits
         self.trace_dir, self.abort_on_failure = trace_dir, abort_on_failure
+        self.empty_seed = empty_seed
         self.successful_proposals = 0
         self.failures = []
 
     def __call__(self, candidate, reflective_dataset, components_to_update):
         if components_to_update != ["rules"]:
             raise ValueError("only rules may be updated")
-        parent = validate_candidate(candidate["rules"], self.limits)
+        parent = validate_candidate(candidate["rules"], self.limits,
+                                    allow_empty_checklist=candidate["rules"] == self.empty_seed)
         records = list(reflective_dataset["rules"])
         require_training_records(records)
         payload = {"parent": parent, "records": records, "proposal_index": self.successful_proposals}

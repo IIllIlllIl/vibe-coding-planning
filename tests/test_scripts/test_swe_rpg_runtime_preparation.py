@@ -70,3 +70,36 @@ def test_worker_uses_existing_entries_and_keeps_independent_checks(tmp_path, mon
 def test_fingerprint_binds_inputs_and_diagnostic_sources():
     config = load_swe_rpg_pce_config(CONFIG, require_api_keys=False)
     assert len(prep.identity(config)) == 64
+
+
+def test_history_only_is_fingerprinted_and_never_runs_calibration(tmp_path, monkeypatch):
+    config = load_swe_rpg_pce_config(CONFIG, require_api_keys=False)
+    assert prep.identity(config) != prep.identity(config, ("history",))
+    monkeypatch.setattr(prep, "binding", lambda path: (SimpleNamespace(instance_ids=["one"]), None))
+    monkeypatch.setattr(prep, "identity", lambda *args: "frozen")
+    manifest = tmp_path / "task.json"
+    manifest.write_text(json.dumps(dict(fingerprint="frozen", instance_id="one", checks=["history"])))
+    seen = []
+    def run(command, **kwargs):
+        seen.append(command[2])
+        output = Path(command[command.index("--output-dir")+1]);output.mkdir(parents=True)
+        (output / "history_preheat_summary.json").write_text(json.dumps({"records":[{"status":"prepared"}]}))
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(prep.subprocess, "run", run)
+    result = prep.worker(CONFIG, manifest, tmp_path / "output.json", tmp_path / "attempt")
+    assert seen == ["scripts.tools.preheat_polybench_repository_history"]
+    assert set(result["checks"]) == {"history"} and result["checks"]["history"]["passed"]
+    task = SimpleNamespace(instance_id="one")
+    prep.validate(task, result, "frozen", ("history",))
+    result["checks"]["history"]["passed"] = False
+    with pytest.raises(ValueError, match="retry"):
+        prep.validate(task, result, "frozen", ("history",))
+
+
+def test_history_only_reuses_shared_array_with_one_task_per_case(tmp_path, monkeypatch):
+    config = replace(load_swe_rpg_pce_config(CONFIG, require_api_keys=False), run_dir=tmp_path)
+    monkeypatch.setattr(prep, "load_swe_rpg_pce_config", lambda *a, **k: config)
+    result = prep.coordinate(CONFIG, checks=["history"])
+    manifests = list(Path(result["batch_dir"]).glob("tasks/*.json"))
+    assert len(manifests) == len(config.instance_ids)
+    assert all(json.loads(p.read_text())["checks"] == ["history"] for p in manifests)

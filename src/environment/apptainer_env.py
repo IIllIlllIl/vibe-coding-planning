@@ -165,9 +165,12 @@ class ApptainerEnvironment:
         container_timeout: str = "4h",
         writable_tmpfs: bool = True,
         network_disabled: bool = False,
+        login_shell: bool = True,
         git_safe_directories: list[str] | None = None,
         host_workdir: Path | None = None,
         initialize_host_workdir: bool = True,
+        host_workdir_git_only: bool = False,
+        host_workdir_copy_fakeroot: bool = False,
         isolate_tmp: bool = False,
         masked_container_paths: list[str] | None = None,
         source_access_prompt_urls: list[str] | None = None,
@@ -181,12 +184,15 @@ class ApptainerEnvironment:
         self._container_timeout = container_timeout
         self._writable_tmpfs = writable_tmpfs
         self._network_disabled = network_disabled
+        self._shell_flag = "-lc" if login_shell else "-c"
         self._git_safe_dirs = list(git_safe_directories or [cwd])
         self._git_config_path = "/tmp/vibe_gitconfig"
         self._container_home = "/tmp/vibe_home"
         self._isolated_home: tempfile.TemporaryDirectory[str] | None = None
         self._host_workdir = Path(host_workdir) if host_workdir is not None else None
         self._initialize_host_workdir = initialize_host_workdir
+        self._host_workdir_git_only = host_workdir_git_only
+        self._host_workdir_copy_fakeroot = host_workdir_copy_fakeroot
         self._remove_host_workdir_on_init_error = False
         self._isolate_tmp = isolate_tmp
         self._masked_container_paths = tuple(masked_container_paths or ())
@@ -312,34 +318,41 @@ class ApptainerEnvironment:
     def _copy_container_cwd_to_host_workdir(self) -> None:
         assert self._host_workdir is not None
         assert self._isolated_home is not None
-        source = subprocess.Popen(
-            [
-                "apptainer",
-                "exec",
-                "--cleanenv",
-                "--home",
-                f"{self._isolated_home.name}:{self._container_home}",
-                str(self._sif_path),
-                "bash",
-                "-lc",
-                f"cd {shlex.quote(self._cwd)} && tar -cf - .",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=False,
-        )
-        assert source.stdout is not None
-        try:
-            target = subprocess.run(
-                ["tar", "-xf", "-", "-C", str(self._host_workdir)],
-                stdin=source.stdout,
-                capture_output=True,
-                check=False,
+        archive_path = ".git" if self._host_workdir_git_only else "."
+        # A full producer stderr pipe can stop tar before it closes stdout,
+        # leaving the extractor blocked waiting for the end of the stream.
+        with tempfile.TemporaryFile() as errors:
+            source = subprocess.Popen(
+                [
+                    "apptainer",
+                    "exec",
+                    "--cleanenv",
+                    "--home",
+                    f"{self._isolated_home.name}:{self._container_home}",
+                    *(["--fakeroot", "--containall", "--no-mount", "cwd"]
+                      if self._host_workdir_copy_fakeroot else []),
+                    str(self._sif_path),
+                    "bash",
+                    self._shell_flag,
+                    f"cd {shlex.quote(self._cwd)} && tar -cf - {archive_path}",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=errors,
+                text=False,
             )
-        finally:
-            source.stdout.close()
-        source_stderr = source.stderr.read() if source.stderr is not None else b""
-        source_returncode = source.wait()
+            assert source.stdout is not None
+            try:
+                target = subprocess.run(
+                    ["tar", "-xf", "-", "-C", str(self._host_workdir)],
+                    stdin=source.stdout,
+                    capture_output=True,
+                    check=False,
+                )
+            finally:
+                source.stdout.close()
+            source_returncode = source.wait()
+            errors.seek(0)
+            source_stderr = errors.read(2048)
         if source_returncode != 0 or target.returncode != 0:
             raise FatalError(
                 "Failed to initialize Apptainer host workdir from image "
@@ -394,7 +407,7 @@ class ApptainerEnvironment:
         args.extend(
             [
                 "bash",
-                "-lc",
+                self._shell_flag,
                 f"cd {shlex.quote(cwd)} && {command}",
             ]
         )

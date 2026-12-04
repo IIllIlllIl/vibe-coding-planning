@@ -10,9 +10,14 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from typing import Any
 
 import pyarrow.parquet as pq
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 
 DATASET = "ScaleAI/SWE-bench_Pro"
@@ -138,12 +143,26 @@ def main() -> int:
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--parquet", required=True, type=Path)
     parser.add_argument("--source-manifest", required=True, type=Path)
-    parser.add_argument("--selection-manifest", required=True, type=Path)
-    parser.add_argument("--request-manifest", required=True, type=Path)
+    parser.add_argument("--selection-manifest", type=Path)
+    parser.add_argument("--request-manifest", type=Path)
+    parser.add_argument("--dataset-version", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--image-manifest", type=Path)
+    parser.add_argument("--instance-id", action="append")
     parser.add_argument("--official-checkout", required=True, type=Path)
     parser.add_argument("--official-revision", required=True)
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args()
+    if args.dataset_version == "v2":
+        if args.image_manifest is None:
+            parser.error("v2 requires --image-manifest")
+        from src.swe_bench_pro_v2_pce.dataset import prepare_snapshot
+        result = prepare_snapshot(parquet=args.parquet, source_manifest=args.source_manifest,
+            official_checkout=args.official_checkout, official_revision=args.official_revision,
+            image_manifest=args.image_manifest, destination=args.output_dir, instance_ids=args.instance_id)
+        print(json.dumps({"instances": result["instances"], "revision": result["revision"]}, sort_keys=True))
+        return 0
+    if args.selection_manifest is None or args.request_manifest is None:
+        parser.error("v1 requires --selection-manifest and --request-manifest")
     result = freeze(
         parquet=args.parquet,
         source_manifest_path=args.source_manifest,

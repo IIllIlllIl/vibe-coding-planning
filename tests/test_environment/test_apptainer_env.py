@@ -165,6 +165,7 @@ def _make_env(
     cache_dir: Path,
     *,
     network_disabled: bool = False,
+    login_shell: bool = True,
     run_args=None,
     source_access_prompt_urls=None,
     source_access_log_path=None,
@@ -178,6 +179,7 @@ def _make_env(
         sif_cache_dir=cache_dir,
         capacity_window=_TrackingCapacityWindow(),
         network_disabled=network_disabled,
+        login_shell=login_shell,
         run_args=run_args,
         source_access_prompt_urls=source_access_prompt_urls,
         source_access_log_path=source_access_log_path,
@@ -185,7 +187,8 @@ def _make_env(
     )
 
 
-def test_environment_execute_builds_expected_apptainer_args(tmp_path, monkeypatch):
+@pytest.mark.parametrize("login_shell, shell_flag", [(True, "-lc"), (False, "-c")])
+def test_environment_execute_builds_expected_apptainer_args(tmp_path, monkeypatch, login_shell, shell_flag):
     cache_dir = tmp_path / "sifs"
     calls = []
 
@@ -195,7 +198,7 @@ def test_environment_execute_builds_expected_apptainer_args(tmp_path, monkeypatc
 
     monkeypatch.setattr(subprocess, "run", fake_run)
 
-    env = _make_env(cache_dir)
+    env = _make_env(cache_dir, login_shell=login_shell)
     calls.clear()
 
     result = env.execute("echo hello")
@@ -215,6 +218,7 @@ def test_environment_execute_builds_expected_apptainer_args(tmp_path, monkeypatc
     env_index = args.index(f"GIT_CONFIG_GLOBAL={env._git_config_path}")
     assert args[env_index - 1] == "--env"
     assert str(cache_dir / "python_3.12-slim.sif") in args
+    assert args[-3:-1] == ["bash", shell_flag]
     bash_cmd = args[-1]
     assert bash_cmd == "cd /testbed && echo hello"
 
@@ -361,7 +365,9 @@ def test_environment_applies_network_and_run_args(tmp_path, monkeypatch):
     assert args[bind_index + 1] == "/host:/container:ro"
 
 
-def test_environment_host_workdir_is_initialized_and_bound(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("git_only", "copy_fakeroot", "archive_path"),
+                         [(False, False, "."), (True, False, ".git"), (False, True, ".")])
+def test_environment_host_workdir_is_initialized_and_bound(tmp_path, monkeypatch, git_only, copy_fakeroot, archive_path):
     cache_dir = tmp_path / "sifs"
     host_workdir = tmp_path / "phase-workdir"
     calls = []
@@ -398,18 +404,22 @@ def test_environment_host_workdir_is_initialized_and_bound(tmp_path, monkeypatch
         sif_cache_dir=cache_dir,
         capacity_window=_TrackingCapacityWindow(),
         host_workdir=host_workdir,
+        host_workdir_git_only=git_only,
+        host_workdir_copy_fakeroot=copy_fakeroot,
     )
     assert popen_calls[0][2] == "--cleanenv"
     assert "--no-home" not in popen_calls[0]
     home_index = popen_calls[0].index("--home")
     assert popen_calls[0][home_index + 1].endswith(":/tmp/vibe_home")
     assert "HOME=/tmp/vibe_home" not in popen_calls[0]
-    assert popen_calls[0][-1] == "cd /testbed && tar -cf - ."
+    assert popen_calls[0][-1] == f"cd /testbed && tar -cf - {archive_path}"
+    assert ("--fakeroot" in popen_calls[0]) is copy_fakeroot
 
     calls.clear()
     env.execute("git status")
 
     args = calls[-1]
+    assert "--fakeroot" not in args
     binds = [
         args[index + 1] for index, value in enumerate(args[:-1]) if value == "--bind"
     ]

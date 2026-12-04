@@ -68,7 +68,7 @@ def test_optional_failures_preserve_complete_scientific_flow(tmp_path, monkeypat
             return touch(path, *args, **kwargs)
         monkeypatch.setattr(Path, "touch", initialize)
 
-    exercise_flow(tmp_path, monkeypatch, "swe_rpg_pce", False, False, False)
+    exercise_flow(tmp_path, monkeypatch, "swe_rpg_pce", False, False, False, learning_mode="independent")
     root = tmp_path / "run"
     result = json.loads((root / "result.json").read_text())
     assert len(result["candidates"]) == 2

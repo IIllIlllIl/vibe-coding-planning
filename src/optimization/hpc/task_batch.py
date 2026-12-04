@@ -84,7 +84,8 @@ def read_json(path: Path):
 
 def atomic_json(path: Path, value: Any) -> None:
     payload = json.dumps(value, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
-    atomic_text(path, payload)
+    atomic_write(path, lambda temporary: temporary.write_text(
+        payload, encoding="utf-8", errors="backslashreplace"))
 
 
 def atomic_text(path: Path, payload: str) -> None:

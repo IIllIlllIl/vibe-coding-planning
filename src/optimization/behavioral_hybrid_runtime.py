@@ -292,7 +292,10 @@ def run_hybrid_optimization(config, *, phase_executor=None, checker=None, optimi
     if not config.hybrid.enabled:
         raise ValueError("hybrid.enabled must be true")
     limits = hybrid_limits(config)
-    validate_candidate(config.initial_rules_path.read_text(), limits)
+    initial_rules = config.initial_rules_path.read_text().strip()
+    seed = validate_candidate(initial_rules, limits, allow_empty_checklist=(
+        config.safe_pce_config is not None and config.hybrid.learning_mode == "codex_reflection"))
+    empty_seed = initial_rules if not seed["checklist"] else None
     if phase_executor is None:
         verify_hybrid_snapshot(config)
     executor = phase_executor or HybridPhaseExecutor(config)
@@ -306,7 +309,8 @@ def run_hybrid_optimization(config, *, phase_executor=None, checker=None, optimi
         from .safe_pce_reflection import FullCandidateProposer
         proposer = FullCandidateProposer(lambda payload: executor.call("reflection", payload), limits,
             trace_dir=config.run_dir / "hybrid_proposals",
-            abort_on_failure=isinstance(executor, HybridPhaseExecutor))
+            abort_on_failure=isinstance(executor, HybridPhaseExecutor),
+            empty_seed=empty_seed)
     else:
         proposer = IncrementalHybridACEProposer(
             lambda parent, record: executor.call("reflector", {"parent": parent, "record": record}),
@@ -330,7 +334,8 @@ def run_hybrid_optimization(config, *, phase_executor=None, checker=None, optimi
         from .safe_pce_learning import SafePCEBackend, SafePCEGEPAAdapter
         backend = evaluation_backend or SafePCEBackend(config)
         kwargs.update(evaluation_backend=backend,
-                      adapter_factory=partial(SafePCEGEPAAdapter, limits=limits))
+                      adapter_factory=partial(SafePCEGEPAAdapter, limits=limits,
+                                              allow_empty_seed=empty_seed is not None))
     elif evaluation_backend is not None:
         raise ValueError("evaluation_backend is reserved for Safe PCE semantics")
     if optimize_fn is not None:

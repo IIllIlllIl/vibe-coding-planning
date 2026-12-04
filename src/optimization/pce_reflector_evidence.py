@@ -147,6 +147,12 @@ def pce_reflector_views(record, archive, *, view_prefix="record/pce"):
         output_pointer = pointer + "/pce_output"
         paths = {name: f"{prefix}/{name}.json" for name in (
             "run", "plan", "patch", "test_patch", "code_rejections", "plan_behavior", "code_behavior", "evaluator")}
+        if number and record.get("ce_summary", {}).get("observed"):
+            first = record["pce_runs"][0]["pce_output"]
+            for field, view in (("plan", "plan"), ("plan_trajectory", "plan_behavior")):
+                if output[field] != first[field]:
+                    raise ValueError("fixed-Plan CE draft contains different Planner evidence")
+                paths[view] = runs[0][view]
         fields = {"plan": "plan", "patch": "patch", "plan_trajectory": "plan_behavior",
                   "code_trajectory": "code_behavior", "evaluator_result": "evaluator", "test_patch": "test_patch"}
         indexed = {}
@@ -162,8 +168,9 @@ def pce_reflector_views(record, archive, *, view_prefix="record/pce"):
                 indexed[key] = {"file": paths[key]}
             elif key in fields:
                 name = fields[key]
-                files[paths[name]] = (_trajectory(item, archive, path) if key.endswith("_trajectory")
-                    else _evaluator(item, archive, path) if key == "evaluator_result" else item)
+                if paths[name] not in files:
+                    files[paths[name]] = (_trajectory(item, archive, path) if key.endswith("_trajectory")
+                        else _evaluator(item, archive, path) if key == "evaluator_result" else item)
                 indexed[key] = {"file": paths[name]}
             elif key in {"raw_plan_submission", "raw_patch", "code_workspace_evidence", "last_worker_output",
                          "source_access", "patch_submission"}:

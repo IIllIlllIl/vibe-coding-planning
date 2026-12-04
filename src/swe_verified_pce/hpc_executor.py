@@ -104,6 +104,7 @@ def pce_semantic_sha256(
             "schema": 2,
             **({"workspace_preparation": config.workspace_preparation}
                if getattr(config, "workspace_preparation", "inline") != "inline" else {}),
+            **({"node_local_workspaces": True} if getattr(config, "node_local_workspaces", False) else {}),
             **({"pce_window_size": config.pce_window_size} if getattr(config, "pce_window_size", 0) else {}),
             "source": {
                 str(path.relative_to(root)): file_sha256(path) for path in sources
@@ -341,6 +342,24 @@ def repository_pce_semantic_sha256(config):
         return pce_semantic_sha256(config,
             additional_sources=tuple(sorted((root / "src/swe_rpg_pce").glob("*.py"))),
             third_party_identity={"swe_rpg": manifest["evaluator_files"]}, include_swebench=False)
+    if getattr(config, "mode", "swe_verified_pce") == "swe_bench_pro_v2_pce":
+        root = Path(__file__).resolve().parents[2]
+        manifest = json.loads((config.dataset_snapshot / "manifest.json").read_text())
+        return pce_semantic_sha256(config,
+            additional_sources=(*sorted((root / "src/swe_bench_pro_v2_pce").glob("*.py")),
+                                root / "src/swe_rpg_pce/runner.py"),
+            third_party_identity={"pro_v2": {"task_bundle_revision": manifest["task_bundle_revision"],
+                                            "instances_sha256": manifest["instances_sha256"]}},
+            include_swebench=False)
+    if getattr(config, "mode", "swe_verified_pce") == "swe_live_pce":
+        root = Path(__file__).resolve().parents[2]
+        manifest = json.loads((config.dataset_snapshot / "manifest.json").read_text())
+        return pce_semantic_sha256(config,
+            additional_sources=(root / "src/swe_live_pce.py",
+                                *sorted((root / "src/swe_rpg_pce").glob("*.py")),
+                                root / "src/swe_bench_pro_v2_pce/runner.py",
+                                root / "src/swe_bench_pro_v2_pce/dataset.py"),
+            third_party_identity={"live": manifest["evaluator_files"]}, include_swebench=False)
     return pce_semantic_sha256(config)
 
 
@@ -350,6 +369,7 @@ class SWEVerifiedPCEHPCExecutor:
     label = "SWE-Verified PCE"
     case_from_dict = staticmethod(SWEVerifiedPCECase.from_dict)
     runner_class = SWEVerifiedPCERunner
+    pce_run_index_offset = 0
 
     def __init__(self, config: SWEVerifiedPCEConfig, *, dataset=None) -> None:
         self.config = config
@@ -362,7 +382,7 @@ class SWEVerifiedPCEHPCExecutor:
             self.runner_class = dataset.runner_class
 
     def execution_fingerprint(self, cases: Sequence[SWEVerifiedPCECase]) -> str:
-        if self.dataset is not None and self.dataset.mode == "swe_rpg_pce":
+        if self.dataset is not None:
             return execution_fingerprint(self.config, cases, semantic_sha256=repository_pce_semantic_sha256(self.config))
         return execution_fingerprint(self.config, cases)
 
@@ -577,7 +597,7 @@ class SWEVerifiedPCEHPCExecutor:
                 "fingerprint": fingerprint,
                 "task_index": index,
                 "instance_id": case.instance_id,
-                "pce_run_index": run_indices[case.instance_id],
+                "pce_run_index": run_indices[case.instance_id] + self.pce_run_index_offset,
                 "case": case.to_dict(),
             }
             if manifest_path.is_file():

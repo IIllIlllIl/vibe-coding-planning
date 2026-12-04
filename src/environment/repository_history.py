@@ -315,21 +315,29 @@ def install_repository_history_bundle(
         text=True,
         check=False,
     )
-    fetch = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(temporary),
-            "fetch",
-            "--quiet",
-            str(bundle),
-            "refs/vibe/base:refs/heads/vibe-base",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
     try:
+        git_dir = repository_dir / ".git"
+        source_shallow = git_dir / "shallow"
+        installed_shallow = temporary / ".git" / "shallow"
+        if init.returncode == 0 and source_shallow.is_file():
+            # A Git bundle carries commit objects but omits the original
+            # shallow boundaries. Use the same frozen SIF's boundary file
+            # so Git can verify connectivity during fetch.
+            shutil.copyfile(source_shallow, installed_shallow)
+        fetch = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(temporary),
+                "fetch",
+                "--quiet",
+                str(bundle),
+                "refs/vibe/base:refs/heads/vibe-base",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         if (
             init.returncode != 0
             or fetch.returncode != 0
@@ -344,9 +352,23 @@ def install_repository_history_bundle(
                     + fetch.stderr
                 )[:500]
             )
-        git_dir = repository_dir / ".git"
         if not git_dir.exists():
             raise FatalError("SIF-derived Agent worktree has no .git directory")
+        if installed_shallow.is_file():
+            reachable = subprocess.run(
+                ["git", "-C", str(temporary), "rev-list", "refs/heads/vibe-base"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if reachable.returncode != 0:
+                raise FatalError("failed to verify installed shallow history: " + reachable.stderr[-500:])
+            boundaries = set(installed_shallow.read_text(encoding="ascii").splitlines())
+            retained = sorted(boundaries.intersection(reachable.stdout.splitlines()))
+            if retained:
+                installed_shallow.write_text("\n".join(retained) + "\n", encoding="ascii")
+            else:
+                installed_shallow.unlink()
         detached_gitfiles = _detach_nested_gitfiles(repository_dir)
         shutil.rmtree(git_dir)
         shutil.move(str(temporary / ".git"), git_dir)

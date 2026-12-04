@@ -146,7 +146,7 @@ def prepare_before_pce(executor, pce_batch, pce_fingerprint, pce_tasks, indices,
     manifests = []
     for index in original_indices:
         parent = json.loads(by_index[index].manifest_path.read_text())
-        for phase in PHASES:
+        for phase in getattr(executor, "preparation_phases", PHASES):
             manifests.append({
                 "schema_version": 1, "operation": "prepare_workspace", "mode": executor.mode,
                 "fingerprint": fingerprint, "task_index": len(manifests),

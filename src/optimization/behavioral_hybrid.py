@@ -80,7 +80,7 @@ def _text(value: Any, limit: int, field: str, tokens: int | None = None,
         violations.append(row)
 
 
-def validate_candidate(raw: str, limits: HybridLimits) -> dict[str, Any]:
+def validate_candidate(raw: str, limits: HybridLimits, *, allow_empty_checklist: bool = False) -> dict[str, Any]:
     """Validate, never truncate or rewrite, the Agent's complete candidate."""
     def unique(pairs):
         result = {}
@@ -99,7 +99,7 @@ def validate_candidate(raw: str, limits: HybridLimits) -> dict[str, Any]:
     if limits.shared_guide_enabled:
         _text(value["shared_guide"], limits.shared_guide_words, "shared_guide", limits.shared_guide_tokens, violations)
     items = value["checklist"]
-    if not isinstance(items, list) or not items:
+    if not isinstance(items, list) or (not items and not allow_empty_checklist):
         raise ValueError(f"checklist must contain 1..{limits.max_items} items")
     if len(items) > limits.max_items:
         violations.append({"path": "checklist", "limit": limits.max_items,

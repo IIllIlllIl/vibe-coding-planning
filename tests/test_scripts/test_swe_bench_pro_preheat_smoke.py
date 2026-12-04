@@ -82,3 +82,47 @@ def test_pro_preheat_recovery_visits_all_frozen_requests_with_measured_memory(
     assert "--time\n03:00:00" in result.stdout
     assert result.stdout.count("pull_one jefzda/sweap-images:") == 25
     assert "pro-q25-node-tmp-recovery" in result.stdout
+
+
+def test_pro_v2_preheat_dry_run_uses_a_bounded_array(tmp_path: Path) -> None:
+    requests = tmp_path / "requests.tsv"
+    repository = "ghcr.io/scaleapi/swe-bench_pro-v2"
+    requests.write_text(
+        "".join(
+            f"{repository}:instance_demo-{i}\t{repository}@sha256:{str(i) * 64}\n"
+            for i in (1, 2, 3)
+        ),
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        ["bash", str(SCRIPT), "--window-requests", str(requests), "--run-id", "pilot"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    header, payload = result.stdout.split("\n", 1)
+    assert "array=0-2%2 requests=3" in header
+    assert 'pull_sif="$NODE_TMP/image.sif"' in payload
+    assert 'test "$local_hash" = "$stage_hash"' in payload
+    assert 'mv -T -n -- "$final_sif" "$published"' in payload
+    subprocess.run(["bash", "-n"], input=payload, text=True, check=True)
+
+
+def test_pro_v2_preheat_rejects_overlapping_requests(tmp_path: Path) -> None:
+    requests = tmp_path / "requests.tsv"
+    repository = "ghcr.io/scaleapi/swe-bench_pro-v2"
+    row = f"{repository}:instance_duplicate\t{repository}@sha256:{'a' * 64}\n"
+    requests.write_text(row * 2, encoding="utf-8")
+    result = subprocess.run(
+        ["bash", str(SCRIPT), "--window-requests", str(requests), "--run-id", "pilot"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 2
+    assert "duplicate pinned request on line 2" in result.stderr

@@ -166,6 +166,7 @@ def _run_locked(
          if evaluation_backend is not None else _seed_validation_replay(config, validation, initial_rules))
         if resuming else None
     )
+    ce_repetitions = getattr(config.search, "ce_repetitions", 1) if evaluation_backend is not None else 1
     adapter = adapter_factory(
         checker_runner,
         proposer=proposer_runner,
@@ -176,6 +177,7 @@ def _run_locked(
         batch_executor=batch_executor,
         startup_seed_replay=replay,
         seed_rules_sha256=text_sha256(initial_rules),
+        **({"ce_repetitions": ce_repetitions} if ce_repetitions > 1 else {}),
     )
     callback = ProgressCallback(
         config.run_dir,
@@ -202,7 +204,7 @@ def _run_locked(
                 frontier_type="instance",
                 batch_sampler=sampler,
                 reflection_minibatch_size=None,
-                perfect_score=1.0,
+                perfect_score=float(ce_repetitions),
                 skip_perfect_score=config.search.skip_perfect_score,
                 max_metric_calls=config.search.max_metric_calls,
                 stop_callbacks=stopper,

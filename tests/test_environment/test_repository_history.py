@@ -62,9 +62,11 @@ def _commit(repository: Path, date: str, message: str) -> str:
     return _git(repository, "rev-parse", "HEAD")
 
 
+@pytest.mark.parametrize("git_only", [False, True])
 def test_cached_bundle_exposes_base_ancestors_but_not_future_history(
     tmp_path: Path,
     monkeypatch,
+    git_only: bool,
 ) -> None:
     source = tmp_path / "source"
     source.mkdir()
@@ -86,9 +88,13 @@ def test_cached_bundle_exposes_base_ancestors_but_not_future_history(
     # process being inside some unrelated repository.
     monkeypatch.chdir(tmp_path)
     cache = RepositoryHistoryCache(tmp_path / "cache")
+    build_repository = source
+    if git_only:
+        build_repository = tmp_path / "git-only"
+        shutil.copytree(source / ".git", build_repository / ".git")
     bundle, manifest = cache.ensure(
-        env=LocalEnvironment(source),
-        repository_dir=source,
+        env=LocalEnvironment(build_repository),
+        repository_dir=build_repository,
         sif_sha256="a" * 64,
         base_commit=base,
         instance_id="repo__repo-1",
@@ -135,6 +141,38 @@ def test_cached_bundle_exposes_base_ancestors_but_not_future_history(
     assert missing.returncode != 0
     assert (target / "ignored.txt").read_text(encoding="utf-8") == "image setup\n"
     assert _git(target, "status", "--porcelain=v1", "--untracked-files=all") == ""
+
+
+def test_install_preserves_only_reachable_shallow_boundaries(tmp_path: Path) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    _git(source, "init", "-q")
+    _git(source, "config", "user.email", "test@example.invalid")
+    _git(source, "config", "user.name", "Test")
+    (source / "tracked.txt").touch()
+    _git(source, "add", "tracked.txt")
+    commits = []
+    for day, text in enumerate(("root", "ancestor", "base", "future"), start=1):
+        (source / "tracked.txt").write_text(text, encoding="utf-8")
+        commits.append(_commit(source, f"2000-01-0{day}T00:00:00Z", text))
+    _, ancestor, base, future = commits
+    workspace = tmp_path / "workspace"
+    _git(tmp_path, "clone", "--quiet", "--depth=3", source.as_uri(), str(workspace))
+    shallow_file = workspace / ".git" / "shallow"
+    shallow_file.write_text(f"{ancestor}\n{future}\n", encoding="ascii")
+    bundle, _ = RepositoryHistoryCache(tmp_path / "cache").ensure(
+        env=LocalEnvironment(workspace),
+        repository_dir=workspace,
+        sif_sha256="b" * 64,
+        base_commit=base,
+        instance_id="repo__repo-2",
+        timeout=30,
+    )
+    install_repository_history_bundle(repository_dir=workspace, bundle=bundle, base_commit=base)
+
+    assert _git(workspace, "rev-list", "HEAD").splitlines() == [base, ancestor]
+    assert shallow_file.read_text(encoding="ascii") == f"{ancestor}\n"
+    assert (workspace / "tracked.txt").read_text(encoding="utf-8") == "base"
 
 
 def test_cache_key_binds_policy_sif_and_base() -> None:

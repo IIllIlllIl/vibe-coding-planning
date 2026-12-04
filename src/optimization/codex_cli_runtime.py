@@ -80,8 +80,8 @@ class CodexSIFExecution:
 
     @contextmanager
     def launch(self, model_config, environment, output_dir):
-        if not re.fullmatch(r"/testbed[0-9]*", self.repository_cwd):
-            raise ValueError("Codex repository cwd must be a task-local /testbed directory")
+        if not re.fullmatch(r"/(?:app|testbed[0-9]*)", self.repository_cwd):
+            raise ValueError("Codex repository cwd must be /app or a task-local /testbed directory")
         if self.repository_writable and self.repository_dir is None:
             raise ValueError("Writable Codex execution requires a phase-local repository")
         if any(Path(name).name != name or name in {"", ".", ".."} for name in self.output_files):

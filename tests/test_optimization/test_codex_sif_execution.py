@@ -307,7 +307,7 @@ def test_sif_transport_cleans_on_failure_and_preserves_raw_response(tmp_path, mo
     assert all(not path.exists() for path in paths)
 
 
-@pytest.mark.parametrize("repository_cwd", ["/testbed", "/testbed2"])
+@pytest.mark.parametrize("repository_cwd", ["/testbed", "/testbed2", "/app"])
 @pytest.mark.parametrize("interpreter", [None, "/custom/python3"])
 def test_image_interpreter_reaches_every_native_process(tmp_path, monkeypatch, repository_cwd, interpreter):
     sif, evidence, repository, model = _inputs(tmp_path)

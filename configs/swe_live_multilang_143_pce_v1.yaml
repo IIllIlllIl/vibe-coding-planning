@@ -1,0 +1,65 @@
+schema_version: 1
+mode: swe_live_pce
+purpose: frozen_live_multilang_dynamic_quality_audit
+paths:
+  dataset_snapshot: output/SWE-bench-Live/live-multilang-143-pce-v1-source
+  image_manifest: output/SWE-bench-Live/live-multilang-143-pce-v1-source/images.json
+  selection_manifest: output/SWE-bench-Live/live-multilang-143-pce-v1-source/selection.json
+  prompt_source_config: configs/polybench_pce_hpc_formal_clean_20260825.yaml
+  plan_prompt_source_config: configs/prompts/swe_verified_safe_pce_planner_v6_anchor_ablation_20260913.yaml
+  code_prompt_source_config: configs/prompts/safe_pce_code_split_v1.yaml
+  run_dir: output/SWE-bench-Live/live-multilang-143-pce-v1
+plan:
+  executor: codex_cli
+  model: gpt-6.2-sol
+  reasoning_effort: high
+  codex_binary: ${HOME}/.local/lib/vibe-codex/0.171.0/bin/codex
+  codex_auth_file: ${HOME}/.codex/auth.json
+  codex_version: 0.171.0
+  timeout: 1800
+  max_attempts: 3
+  submission_protocol: direct_human_markdown_v5
+code:
+  executor: codex_cli
+  model: gpt-6.2-sol
+  reasoning_effort: high
+  codex_binary: ${HOME}/.local/lib/vibe-codex/0.171.0/bin/codex
+  codex_auth_file: ${HOME}/.codex/auth.json
+  codex_version: 0.171.0
+  timeout: 1800
+  max_attempts: 3
+  submission_protocol: split_code_test_v1
+execution:
+  pce_runs_per_instance: 1
+  workspace_preparation: inline
+  history_copy_git_metadata_only: true
+  calibration_use_node_tmp: true
+docker:
+  workdir: /testbed
+  timeout: 1800
+  min_free_gb: 20
+  max_cached_images: 75
+container:
+  runtime: apptainer
+  module: tools/Apptainer
+  sif_cache_dir: /scratch/users/twang/vibe-coding-planning/shared/sif-cache
+  writable_tmpfs: true
+  network_disabled: true
+hpc:
+  submit: false
+  partition: batch
+  cpus_per_task: 1
+  mem: 4G
+  time: "01:00:00"
+  poll_interval_seconds: 120
+  task_output_grace_seconds: 300
+  missing_task_grace_seconds: 600
+  max_task_attempts: 3
+  remote_env_file: ~/.config/vibe-coding-planning/deepseek.env
+  python_module: lang/Python/3.11
+  container_module: tools/Apptainer
+  python_bin: python3
+  job_name_prefix: live-multilang-143-pce-v1
+  worker_config_path: configs/swe_live_multilang_143_pce_v1.yaml
+evaluator:
+  slurm_timeout_outcome: unknown

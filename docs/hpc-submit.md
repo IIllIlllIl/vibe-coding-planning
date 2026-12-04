@@ -243,6 +243,48 @@ the fixed-worktree sync excludes the complete frozen dataset family to avoid
 colliding with dataset symlinks. Config, dataset, and selection fingerprints
 are still validated by the Controller before any Agent task is submitted.
 
+## Pro v2 selected runtime preparation
+
+An accepted SIF cache provides image bytes for the frozen inventory. Before
+the selected-case smoke or learning launch, use the existing Pro SIF auditor
+with explicit requests to check the base commit and repository directory.
+Bind its results to the preheat hashes and retain OCI acquisition evidence.
+Freeze the selected official Harbor assets with `--dataset-version v2` in
+`scripts.tools.freeze_swe_bench_pro_pce_inputs`.
+
+Use the shared `scripts.tools.prepare_swe_rpg_runtime` coordinator with a
+`swe_bench_pro_v2_pce` source config and an independent operation directory.
+Its compute array materializes and validates the ancestor-only Git history
+and calibrates the fresh official verifier with Base and Gold. It uses no model
+credentials. Review the per-case receipts, successful Base/Gold separation,
+and Slurm accounting before launching Agent waves.
+
+For a history-only recovery blocked by an unreadable non-Git image path, set
+`execution.history_copy_git_metadata_only: true` and use `--checks history`
+with a separate operation config. The preheater checks the same SIF and base
+identity and uses the existing ancestor-only bundle validator. Full repository
+materialization for PCE and Base/Gold continues to use its standard path.
+
+No-model calibration can set `execution.calibration_use_node_tmp: true` to
+place its disposable repository worktrees in compute-node `/tmp`. Base and
+Gold still use separate fresh worktrees, and verifier evidence stays in the
+operation directory on scratch.
+For isolated Pro v2 calibration of an image with root-owned worktree data,
+`execution.calibration_copy_image_with_fakeroot: true` uses Apptainer's user
+namespace for the source archive read. The verifier runs with the normal UID.
+
+For Pro v2 PCE, `execution.node_local_workspaces: true` requires
+`execution.workspace_preparation: inline`. One worker prepares and cleans a
+fresh checkout per phase under its compute-node `/tmp`. Attempt evidence and
+checkpoints stay in the run directory on scratch.
+
+The small GEPA acceptance run uses the existing Supervisor, shared Safe PCE
+workers, immutable input package, and a clean source checkout. Keep PCCE test
+IDs and task assets out of the learning package. Audit the recorded Plan
+checkpoint, its three independent Code/Evaluate observations, official reward
+receipts and terminal export. The strict improvement gate governs candidate
+validation as in the completed RPG baseline.
+
 ## Aion Compatibility
 
 The Safe PCE shared scratch layout and frozen SIF cache are visible from Aion.

@@ -25,6 +25,7 @@ from src.swe_verified_pce.hpc_executor import (
     SWEVerifiedPCEHPCExecutor,
     execution_fingerprint,
     pce_semantic_sha256,
+    repository_pce_semantic_sha256,
 )
 
 
@@ -37,6 +38,7 @@ def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
             for row in rows
         ),
         encoding="utf-8",
+        errors="backslashreplace",
     )
     temporary.replace(path)
 
@@ -77,9 +79,12 @@ def expand_pce_runs(
     return [case for case in cases for _ in range(runs_per_instance)]
 
 
-def run_swe_verified_pce(config: SWEVerifiedPCEConfig) -> dict[str, Any] | None:
+def run_swe_verified_pce(config: SWEVerifiedPCEConfig, *, dataset=None) -> dict[str, Any] | None:
+    mode = dataset.mode if dataset is not None else "swe_verified_pce"
+    load_cases = dataset.load_cases if dataset is not None else load_swe_verified_pce_cases
+    executor = SWEVerifiedPCEHPCExecutor(config, dataset=dataset) if dataset is not None else SWEVerifiedPCEHPCExecutor(config)
     all_image_available_cases, dataset_manifest, image_manifest = (
-        load_swe_verified_pce_cases(
+        load_cases(
             config.dataset_snapshot,
             config.image_manifest,
         )
@@ -127,7 +132,7 @@ def run_swe_verified_pce(config: SWEVerifiedPCEConfig) -> dict[str, Any] | None:
             raise ValueError("uniform PCE execution count is missing")
         cases = expand_pce_runs(selected_cases, config.pce_runs_per_instance)
     config.run_dir.mkdir(parents=True, exist_ok=True)
-    fingerprint = execution_fingerprint(config, cases)
+    fingerprint = executor.execution_fingerprint(cases) if dataset is not None else execution_fingerprint(config, cases)
     source_rows = [
         json.loads(line)
         for line in (
@@ -139,14 +144,16 @@ def run_swe_verified_pce(config: SWEVerifiedPCEConfig) -> dict[str, Any] | None:
         if line.strip()
     ]
     unavailable = [
-        str(wrapper["source_row"]["instance_id"])
+        str(wrapper.get("source_row", wrapper)["instance_id"])
         for wrapper in source_rows
-        if str(wrapper["source_row"]["instance_id"]) not in available_ids
+        if str(wrapper.get("source_row", wrapper)["instance_id"]) not in available_ids
     ]
     image_records = image_manifest.get("records", {})
     unavailable_evidence = []
     for instance_id in unavailable:
-        image_ref = canonical_image_ref(instance_id)
+        image_ref = (next(wrapper.get("source_row", wrapper)["docker_image"] for wrapper in source_rows
+                         if wrapper.get("source_row", wrapper)["instance_id"] == instance_id)
+                     if dataset is not None else canonical_image_ref(instance_id))
         record = image_records.get(image_ref)
         unavailable_evidence.append(
             {
@@ -157,13 +164,13 @@ def run_swe_verified_pce(config: SWEVerifiedPCEConfig) -> dict[str, Any] | None:
         )
     manifest = {
         "schema_version": 1,
-        "mode": "swe_verified_pce",
+        "mode": mode,
         "contains_gepa": False,
         "contains_reflection": False,
         "assigns_final_validation_labels": False,
         "config_sha256": file_sha256(config.config_path),
         "project_git_head": _git_head(),
-        "pce_semantic_sha256": pce_semantic_sha256(config),
+        "pce_semantic_sha256": (repository_pce_semantic_sha256(config) if dataset is not None else pce_semantic_sha256(config)),
         "execution_fingerprint": fingerprint,
         "dataset_snapshot": str(config.dataset_snapshot),
         "dataset_manifest_sha256": file_sha256(
@@ -214,7 +221,7 @@ def run_swe_verified_pce(config: SWEVerifiedPCEConfig) -> dict[str, Any] | None:
         },
         "agent_filesystem": {
             "container": "containall_without_automatic_host_cwd",
-            "explicit_repository": "/testbed",
+            "explicit_repository": config.docker.workdir,
             "isolated_state": ["HOME", "/tmp"],
             "masked_image_paths": ["/opt/miniconda3/pkgs"],
             "selection_policy": "fixed_path_provenance_not_semantic_relevance",
@@ -242,20 +249,20 @@ def run_swe_verified_pce(config: SWEVerifiedPCEConfig) -> dict[str, Any] | None:
         status_path,
         {
             "schema_version": 1,
-            "mode": "swe_verified_pce",
+            "mode": mode,
             "status": "running",
             "execution_fingerprint": fingerprint,
             "tasks": len(cases),
         },
     )
     try:
-        outcomes = SWEVerifiedPCEHPCExecutor(config).evaluate(cases)
+        outcomes = executor.evaluate(cases)
     except ControllerYield as exc:
         atomic_json(
             status_path,
             {
                 "schema_version": 1,
-                "mode": "swe_verified_pce",
+                "mode": mode,
                 "status": "yielded",
                 "reason": exc.reason,
                 "batch_dir": exc.batch_dir,
@@ -268,7 +275,7 @@ def run_swe_verified_pce(config: SWEVerifiedPCEConfig) -> dict[str, Any] | None:
             status_path,
             {
                 "schema_version": 1,
-                "mode": "swe_verified_pce",
+                "mode": mode,
                 "status": "failed",
                 "error_type": type(exc).__name__,
                 "error": str(exc),
@@ -297,7 +304,7 @@ def run_swe_verified_pce(config: SWEVerifiedPCEConfig) -> dict[str, Any] | None:
             outcome_reasons[reason] += 1
     summary = {
         "schema_version": 1,
-        "mode": "swe_verified_pce",
+        "mode": mode,
         "status": "completed" if incomplete == 0 else "completed_with_incomplete",
         "completed_at": datetime.now(timezone.utc).isoformat(),
         "instances": len(outcomes),

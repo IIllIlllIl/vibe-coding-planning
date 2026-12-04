@@ -25,7 +25,11 @@ def main() -> int:
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--output-dir", type=Path, help="Separate diagnostic output/workspace root; cache identity is unchanged")
     args = parser.parse_args()
-    mode = yaml.safe_load(args.config.read_text())["mode"]
+    raw = yaml.safe_load(args.config.read_text())
+    mode = raw["mode"]
+    git_only = raw.get("execution", {}).get("history_copy_git_metadata_only", False)
+    if type(git_only) is not bool:
+        raise ValueError("execution.history_copy_git_metadata_only must be a boolean")
     if mode == "polybench_pce":
         config = load_polybench_pce_config(args.config, require_api_keys=False)
         load_cases = load_polybench_pce_cases
@@ -99,6 +103,7 @@ def main() -> int:
                 git_safe_directories=[getattr(case, "working_directory", config.docker.workdir)],
                 host_workdir=workspace,
                 initialize_host_workdir=True,
+                host_workdir_git_only=git_only,
                 isolate_tmp=True,
                 network_disabled=config.agent_network_disabled,
                 masked_container_paths=["/opt/miniconda3/pkgs"],
@@ -123,6 +128,7 @@ def main() -> int:
         "selection_sha256": file_sha256(config.selection_manifest),
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "check_only": bool(args.check_only),
+        **({"source_copy": "git_metadata_only"} if git_only else {}),
         "records": records,
     }
     if not args.check_only:

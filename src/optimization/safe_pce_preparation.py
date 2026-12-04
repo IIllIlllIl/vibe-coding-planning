@@ -140,7 +140,8 @@ def _write_once(path, content):
 def prepare(*, learning_config: Path, pce_config: Path, selection: dict,
             snapshot: Path, run_dir: Path, output_config: Path,
             max_iterations: int | None = None, minibatch_size: int | None = None,
-            max_metric_calls: int | None = None,
+            min_proposals: int | None = None,
+            max_metric_calls: int | None = None, ce_repetitions: int | None = None,
             diagnostic_source_root: Path | None = None, diagnostic_source_manifest: Path | None = None,
             planner_prompt: Path | None = None, initial_guideline: Path | None = None):
     """User supplies task IDs; this function neither samples nor selects by R/U."""
@@ -164,8 +165,12 @@ def prepare(*, learning_config: Path, pce_config: Path, selection: dict,
     raw = deepcopy(yaml.safe_load(learning_config.read_text()))
     if not raw.get("hybrid", {}).get("enabled"):
         raise ValueError("learning baseline must use the established hybrid ACE flow")
+    whole_candidate = raw["hybrid"].get("learning_mode") == "codex_reflection"
+    if mode == "swe_bench_pro_v2_pce" and minibatch_size is None:
+        minibatch_size = (len(selection["train"]) + 9) // 10
     for name, value in (("max_iterations", max_iterations),
                         ("reflection_minibatch_size", minibatch_size),
+                        ("ce_repetitions", ce_repetitions),
                         ("max_metric_calls", max_metric_calls)):
         if value is not None:
             if type(value) is not int or value < 1:
@@ -173,18 +178,27 @@ def prepare(*, learning_config: Path, pce_config: Path, selection: dict,
             raw["search"][name] = value
     if max_iterations is not None:
         raw["search"]["min_proposals"] = max_iterations
+    if min_proposals is not None:
+        if type(min_proposals) is not int or min_proposals < 0:
+            raise ValueError("min_proposals must be a non-negative integer")
+        raw["search"]["min_proposals"] = min_proposals
     # A baseline's projected cost is not the projection for a new split/budget.
     search = raw["search"]
-    search["projection_metric_calls"] = len(selection["validation"]) + search["max_iterations"] * (
-        2 * search["reflection_minibatch_size"] * search.get("train_case_repetitions", 1)
-        + len(selection["validation"]))
+    fixed_ce = search.get("ce_repetitions", 1)
+    if fixed_ce > 1 and (mode == "polybench_pce" or search.get("train_case_repetitions", 1) != 1):
+        raise ValueError("fixed-Plan CE requires repository PCE and train_case_repetitions=1")
+    validation_count = len(selection["validation"])
+    train_slots = 2 * search["reflection_minibatch_size"] * search["max_iterations"]
+    validation_slots = (1 + search["max_iterations"]) * validation_count
+    search["projection_metric_calls"] = train_slots * search.get("train_case_repetitions", 1) + validation_slots
     if len(selection["train"]) < int(raw["search"]["reflection_minibatch_size"]):
         raise ValueError("minibatch exceeds distinct training tasks")
     planner_prompt_path = Path(planner_prompt) if planner_prompt is not None else (
         ROOT / "configs/prompts/safe_pce_rules_planner_v1.yaml")
-    initial_guideline_path = Path(initial_guideline) if initial_guideline is not None else (
-        ROOT / "configs/prompts/safe_pce_hybrid_seed_v1.json")
-    planner_text = yaml.safe_load(planner_prompt_path.read_text())["prompts"]["plan_system"]
+    initial_guideline_path = Path(initial_guideline) if initial_guideline is not None else ROOT / (
+        raw["paths"]["initial_guideline"] if whole_candidate else "configs/prompts/safe_pce_hybrid_seed_v1.json")
+    planner_text = (base.plan_prompt if whole_candidate and planner_prompt is None else
+                    yaml.safe_load(planner_prompt_path.read_text())["prompts"]["plan_system"])
     if not isinstance(planner_text, str) or not planner_text.strip():
         raise ValueError("Planner prompt must provide a nonempty prompts.plan_system")
     if not initial_guideline_path.is_file():
@@ -201,7 +215,15 @@ def prepare(*, learning_config: Path, pce_config: Path, selection: dict,
                            (base.dataset_snapshot / instances, source_dir / instances),
                            (base.image_manifest, source_dir / "images.json")):
         _write_once(target, source.read_bytes())
-    for relative, digest in manifest.get("evaluator_files", {}).items():
+    source_files = dict(manifest.get("evaluator_files", {}))
+    if mode == "swe_bench_pro_v2_pce":
+        for line in (base.dataset_snapshot / instances).read_text().splitlines():
+            if line.strip():
+                wrapper = json.loads(line)
+                identifier = wrapper["source_row"]["instance_id"]
+                source_files.update((f"tasks/{identifier}/{name}", digest)
+                                    for name, digest in wrapper["task_files"].items())
+    for relative, digest in source_files.items():
         from src.pce_dataset import frozen_source_file
         source = frozen_source_file(base.dataset_snapshot, relative, digest)
         _write_once(source_dir / relative, source.read_bytes())
@@ -258,7 +280,8 @@ def prepare(*, learning_config: Path, pce_config: Path, selection: dict,
     raw["paths"] = {"dataset_snapshot": _path(snapshot), "safe_pce_config": _path(bundled_path),
                     "initial_guideline": _path(initial_guideline_path), "run_dir": _path(run_dir)}
     raw["search"]["primary_metric"] = "resolved_rate"
-    raw["hybrid"]["prompt_bundle"] = "configs/prompts/safe_pce_hybrid_ace_v1.yaml"
+    if not whole_candidate:
+        raw["hybrid"]["prompt_bundle"] = "configs/prompts/safe_pce_hybrid_ace_v1.yaml"
     raw["hybrid"]["shared_guide_enabled"] = False
     raw["hybrid"].pop("shared_guide_words", None)
     raw["hybrid"].pop("shared_guide_tokens", None)
@@ -275,5 +298,9 @@ def prepare(*, learning_config: Path, pce_config: Path, selection: dict,
                                   "engineering_baseline_config": _path(learning_config),
                                   "safe_pce_source_config": _path(pce_config),
                                   "objective": "resolved_rate", "planner_records_application": True}
+    if fixed_ce > 1:
+        raw["experiment_contract"].update(
+            planner_observations_upper_bound=train_slots + validation_slots,
+            ce_observations_upper_bound=fixed_ce * (train_slots + validation_slots))
     _write_once(output_config, yaml.safe_dump(raw, sort_keys=False).encode())
     return output_config

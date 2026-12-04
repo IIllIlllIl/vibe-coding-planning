@@ -45,4 +45,15 @@ def repository_pce_dataset(mode: str) -> RepositoryPCEDataset:
         from src.swe_rpg_pce.runner import SWERPGPCERunner
         return RepositoryPCEDataset(mode, load_swe_rpg_pce_config,
             load_swe_rpg_pce_cases, SWERPGPCECase.from_dict, SWERPGPCERunner)
+    if mode == "swe_bench_pro_v2_pce":
+        from src.swe_bench_pro_v2_pce.config import load_pro_v2_pce_config
+        from src.swe_bench_pro_v2_pce.dataset import load_pro_v2_pce_cases
+        from src.swe_bench_pro_v2_pce.models import SWEProV2PCECase
+        from src.swe_bench_pro_v2_pce.runner import SWEProV2PCERunner
+        return RepositoryPCEDataset(mode, load_pro_v2_pce_config,
+            load_pro_v2_pce_cases, SWEProV2PCECase.from_dict, SWEProV2PCERunner)
+    if mode == "swe_live_pce":
+        from src.swe_live_pce import load_cases, load_config, SWELivePCECase, SWELivePCERunner
+        return RepositoryPCEDataset(mode, load_config, load_cases,
+            SWELivePCECase.from_dict, SWELivePCERunner)
     raise ValueError(f"unsupported repository PCE dataset: {mode}")

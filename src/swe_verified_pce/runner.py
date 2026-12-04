@@ -69,6 +69,8 @@ def phase_checkpoint(checkpoint_dir: Path, identity: str, phase: str) -> dict | 
 
 
 class SWEVerifiedPCERunner:
+    _apptainer_login_shell = True
+
     def __init__(
         self,
         config: SWEVerifiedPCEConfig,
@@ -225,6 +227,7 @@ class SWEVerifiedPCERunner:
             timeout=timeout,
             writable_tmpfs=self.config.container.writable_tmpfs,
             network_disabled=getattr(self.config, "agent_network_disabled", False),
+            login_shell=self._apptainer_login_shell,
             run_args=self._agent_container_run_args(),
             git_safe_directories=[self.config.docker.workdir],
             host_workdir=host_workdir,
@@ -453,8 +456,11 @@ class SWEVerifiedPCERunner:
         # Worker output is the preparation handoff; do not duplicate it here.
         return result
 
-    def run(self, case: SWEVerifiedPCECase) -> dict[str, Any]:
+    def run(self, case: SWEVerifiedPCECase, *, workspaces_dir: Path | None = None) -> dict[str, Any]:
         prepared = getattr(self.config, "workspace_preparation", "inline") == "separate_slurm_v1"
+        workspace_root = self.attempt_dir / "workspaces" if workspaces_dir is None else workspaces_dir
+        if prepared and workspaces_dir is not None:
+            raise ValueError("prepared workspaces require the shared attempt directory")
         self._verify_sif(case)
         plan_checkpoint = self._checkpoint("plan")
         code_checkpoint = self._checkpoint("code")
@@ -464,7 +470,7 @@ class SWEVerifiedPCERunner:
             self.audit.write_optional("repository_history_artifact", evidence={**history_manifest, "bundle": str(history_bundle)})
         if plan_checkpoint is None:
             assert prepared or history_bundle is not None
-            plan_workspace = self.attempt_dir / "workspaces" / "plan"
+            plan_workspace = workspace_root / "plan"
             if prepared:
                 claim_workspace(self, case, "plan", plan_workspace)
             else:
@@ -579,7 +585,7 @@ class SWEVerifiedPCERunner:
                 hashlib.sha256(plan_text.encode()).hexdigest()
             ):
                 raise FatalError("PCE Plan checkpoint content hash mismatch")
-            code_workspace = self.attempt_dir / "workspaces" / "code"
+            code_workspace = workspace_root / "code"
             if prepared:
                 claim_workspace(self, case, "code", code_workspace)
             else:
@@ -681,7 +687,7 @@ class SWEVerifiedPCERunner:
 
         evaluator_checkpoint = self._checkpoint("evaluate")
         if evaluator_checkpoint is None:
-            eval_workspace = self.attempt_dir / "workspaces" / "evaluate"
+            eval_workspace = workspace_root / "evaluate"
             if prepared:
                 claim_workspace(self, case, "evaluate", eval_workspace)
             else:

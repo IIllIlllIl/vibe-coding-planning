@@ -362,6 +362,8 @@ def test_smoke_comparison_changes_only_agent_axis_and_new_identity():
     for field in ("reflector_model", "curator_model", "refiner_model", "prompt_bundle", "max_items", "condition_tokens", "item_guide_tokens"):
         assert getattr(old.hybrid, field) == getattr(new.hybrid, field)
     assert old.run_dir != new.run_dir
+    if not new.dataset_snapshot.is_dir():
+        pytest.skip("requires the external frozen Verified Codex v1 smoke snapshot")
     assert SafePCEBackend(new).pce.agent_backends == native.agent_backends
 
 
@@ -385,6 +387,8 @@ def test_v2_smoke_preserves_science_and_uses_new_frozen_inputs():
     from src.optimization.safe_pce_learning import SafePCEBackend
     old = load_optimization_config("configs/gepa_safe_pce_verified_codex_smoke_v1_20261023.yaml", require_api_keys=False)
     new = load_optimization_config("configs/gepa_safe_pce_verified_codex_smoke_v2_20261023.yaml", require_api_keys=False)
+    if not all(config.dataset_snapshot.is_dir() for config in (old, new)):
+        pytest.skip("requires the external frozen Verified Codex v1 and v2 smoke snapshots")
     verify_hybrid_snapshot(new)
     assert old.search == new.search
     assert old.run_dir != new.run_dir and old.dataset_snapshot != new.dataset_snapshot

@@ -36,9 +36,11 @@ class SWERPGPCERunner(SWEVerifiedPCERunner):
         finally:
             self.config = original
 
-    def run(self, case):
+    def run(self, case, *, workspaces_dir=None):
         with self._case_configuration(case):
-            return super().run(case)
+            if workspaces_dir is None:
+                return super().run(case)
+            return super().run(case, workspaces_dir=workspaces_dir)
 
     def prepare_workspace(self, case, phase):
         with self._case_configuration(case):

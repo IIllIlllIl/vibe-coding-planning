@@ -15,7 +15,7 @@ from src.optimization.audit import optional_diagnostic
 from src.optimization.behavioral_hybrid import validate_candidate
 from src.optimization.hpc.task_batch import atomic_json, atomic_write, retry_io
 from src.optimization.safe_pce_execution import (
-    execute_pce, load_pce_config, materialize_pce_config, pce_cases, sha256, validate_learning_source,
+    evaluation_directory_key, execute_pce, load_pce_config, materialize_pce_config, pce_cases, sha256, validate_learning_source,
 )
 
 TASK_SEMANTICS = "safe_pce_resolution_v1"
@@ -42,7 +42,7 @@ class IncompletePCEEvaluation(RuntimeError):
 
 def outcome_score(output: dict, *, mode: str, instance_id: str) -> float:
     evaluator = output.get("evaluator_result", {})
-    if mode not in {"polybench_pce", "swe_verified_pce", "swe_rpg_pce"}:
+    if mode not in {"polybench_pce", "swe_verified_pce", "swe_rpg_pce", "swe_bench_pro_v2_pce"}:
         raise ValueError(f"unsupported Safe PCE scoring mode: {mode}")
     if output.get("pce_status") == "agent_failed":
         from src.optimization.online_models import ONLINE_OUTCOME_POLICY_VERSION
@@ -61,6 +61,7 @@ def outcome_score(output: dict, *, mode: str, instance_id: str) -> float:
             raise IncompletePCEEvaluation(f"{instance_id}: invalid terminal Agent failure evidence")
         return 0.0
     allowed = ({"tests_parsed"} if mode == "polybench_pce" else
+               {"pro_v2_tests_resolved", "pro_v2_tests_unresolved"} if mode == "swe_bench_pro_v2_pce" else
                {"rpg_tests_resolved", "rpg_tests_unresolved"} if mode == "swe_rpg_pce" else
                {"official_tests_resolved", "official_tests_unresolved"})
     resolved = evaluator.get("evaluator_resolved")
@@ -84,6 +85,17 @@ def outcome_score(output: dict, *, mode: str, instance_id: str) -> float:
                 or any(codes.get(k) != 0 for k in ("setup", "test_patch", "code_patch", "parser"))
                 or any(k not in codes or codes[k] in {126, 127} for k in ("rebuild", "test", "print"))):
             raise IncompletePCEEvaluation(f"{instance_id}: missing RPG official grading/stage evidence")
+    elif mode == "swe_bench_pro_v2_pce":
+        parsed = evaluator.get("parsed_test_result", {}).get("tests", [])
+        required = set(evaluator.get("required_tests", []))
+        observed = {test.get("name") for test in parsed if isinstance(test, dict)}
+        passed = {test.get("name") for test in parsed if isinstance(test, dict) and test.get("status") == "PASSED"}
+        if (evaluator.get("official_reward") != int(resolved) or not parsed
+                or not required.intersection(observed) or resolved != (required <= passed)
+                or evaluator.get("code_patch_applied") is not True
+                or evaluator.get("test_patch_applied") is not True
+                or not evaluator.get("official_task_bundle_revision")):
+            raise IncompletePCEEvaluation(f"{instance_id}: missing Pro v2 verifier/patch evidence")
     else:
         report = evaluator.get("official_report", {}).get(instance_id, {})
         if not isinstance(report, dict) or report.get("resolved") is not resolved or not report.get("tests_status"):
@@ -211,20 +223,28 @@ class SafePCEBackend:
         return getattr(self, "learning_diagnostics", {}).get(identifier)
 
     def evaluate(self, cases, artifact, repetitions):
-        identity = hashlib.sha256(json.dumps({"artifact": artifact, "repetitions": repetitions}, sort_keys=True).encode()).hexdigest()
+        ce_repetitions = getattr(self.config.search, "ce_repetitions", 1)
+        fixed_plan = ce_repetitions > 1
+        if fixed_plan and repetitions != ce_repetitions:
+            raise ValueError("fixed-Plan CE repetitions differ from the frozen search configuration")
+        identity = evaluation_directory_key(artifact, repetitions, fixed_plan=fixed_plan)
         directory = self.config.run_dir / "pce_evaluations" / identity
         effective = materialize_pce_config(self.pce, artifact, directory, repetitions=repetitions,
                                           run_dir=self.config.run_dir,
                                           job_name_prefix=self.config.hpc.job_name_prefix + "-pce")
-        physical_cases = ([case.source for case in cases] if self.mode == "polybench_pce" else
+        physical_cases = ([case.source for case in cases] if fixed_plan or self.mode == "polybench_pce" else
                           [case.source for case in cases for _ in range(repetitions)])
-        outputs = execute_pce(effective, self.mode, physical_cases, backend=self.config.execution.backend)
+        outputs = execute_pce(effective, self.mode, physical_cases, backend=self.config.execution.backend,
+                              **({"fixed_plan_ce_repetitions": repetitions} if fixed_plan else {}))
         if len(outputs) != len(cases) * repetitions:
             raise ValueError("Safe PCE batch output count mismatch")
         waves = [[] for _ in range(repetitions)]
         for index, case in enumerate(cases):
             for repetition in range(repetitions):
                 output = outputs[index * repetitions + repetition]
+                if fixed_plan and output is None and repetition > 0:
+                    waves[repetition].append(None)
+                    continue
                 key = "source_instance_id" if self.mode == "polybench_pce" else "instance_id"
                 if output.get(key, output.get("instance_id")) != case.instance_id:
                     raise ValueError("Safe PCE batch task order/identity mismatch")
@@ -237,7 +257,7 @@ class SafePCEBackend:
     def seed_replay(self, cases, guideline):
         digest = hashlib.sha256(guideline.encode()).hexdigest()
         records = self._records()
-        replay = {row["instance_id"]: (row["output"], row["score"]) for row in records
+        replay = {row["instance_id"]: (row["output"], row.get("gepa_score", row["score"])) for row in records
                   if row["candidate_sha256"] == digest and row["split"] == "validation"}
         if set(replay) != {case.instance_id for case in cases}:
             raise ValueError("Safe PCE seed validation replay is incomplete")
@@ -256,7 +276,8 @@ class SafePCEBackend:
             if row["split"] == "validation" and row["candidate_sha256"] in wanted:
                 failed = any(run["pce_output"].get("pce_status") == "agent_failed"
                              for run in row["output"]["pce_runs"])
-                validation_rows.setdefault(row["candidate_sha256"], {})[row["instance_id"]] = (row["score"], failed)
+                validation_rows.setdefault(row["candidate_sha256"], {})[row["instance_id"]] = (
+                    row["score"], failed, row["output"].get("ce_summary"), row.get("gepa_score", row["score"]))
         metrics = []
         expected = {case.instance_id for case in validation}
         for index, digest in enumerate(candidate_digests):
@@ -264,7 +285,8 @@ class SafePCEBackend:
             if set(rows) != expected:
                 raise ValueError("Safe PCE validation evidence differs from the frozen split")
             score = sum(row[0] for row in rows.values()) / len(rows)
-            if not math.isclose(score, result.val_aggregate_scores[index], abs_tol=1e-12):
+            gepa_score = sum(row[3] for row in rows.values()) / len(rows)
+            if not math.isclose(gepa_score, result.val_aggregate_scores[index], abs_tol=1e-12):
                 raise ValueError("Safe PCE validation score mismatch")
             metrics.append({"candidate_idx": index, "candidate_sha256": digest,
                             "primary_metric": "resolved_rate", "validation_score": score,
@@ -272,6 +294,12 @@ class SafePCEBackend:
                             "unresolved": sum(row[0] == 0 for row in rows.values()),
                             "agent_failed": sum(row[1] for row in rows.values()),
                             "total": len(rows), "parents": result.parents[index]})
+            ce = [row[2] for row in rows.values() if row[2] is not None]
+            if ce:
+                mixed = sum(0 < item["resolved"] < item["observed"] for item in ce)
+                attempted = sum(item["observed"] > 0 for item in ce)
+                metrics[-1].update(mixed_ce_tasks=mixed, ce_tasks=attempted,
+                                   planner_failures=len(ce) - attempted)
         def write_result(temporary):
             # Retain the complete result, including original trajectories,
             # without materializing several full JSON/Unicode copies.
@@ -351,15 +379,18 @@ def finalize_safe_pce_run(config):
 class SafePCEGEPAAdapter:
     """GEPA's same scalar/trajectory interface, with no acceptability schema."""
     def __init__(self, evaluator, *, limits, proposer=None, run_dir=None,
-                 train_case_repetitions=1, startup_seed_replay=None, seed_rules_sha256=None,
-                 primary_metric="resolved_rate", class_counts_by_split=None, batch_executor=None):
+                 train_case_repetitions=1, ce_repetitions=1, startup_seed_replay=None, seed_rules_sha256=None,
+                 primary_metric="resolved_rate", class_counts_by_split=None, batch_executor=None,
+                 allow_empty_seed=False):
         if primary_metric != "resolved_rate" or batch_executor is not None or class_counts_by_split:
             raise ValueError("Safe PCE adapter requires resolved_rate and the PCE backend, not Checker/class labels")
         self.evaluator, self.limits, self.propose_new_texts = evaluator, limits, proposer
         self.run_dir = run_dir
         self.repetitions = train_case_repetitions
+        self.ce_repetitions = ce_repetitions
         self.startup_seed_replay = startup_seed_replay
         self.seed_rules_sha256 = seed_rules_sha256
+        self.allow_empty_seed = allow_empty_seed
         self.mode = evaluator.__self__.mode
 
     def evaluate(self, batch, candidate, capture_traces=False):
@@ -371,18 +402,21 @@ class SafePCEGEPAAdapter:
             raise ValueError("validation/test trajectories cannot enter learning evidence")
         if len({case.instance_id for case in batch}) != len(batch):
             raise ValueError("Safe PCE evaluation requires distinct tasks")
+        digest = hashlib.sha256(candidate["rules"].encode()).hexdigest()
         try:
-            artifact = validate_candidate(candidate["rules"], self.limits)
+            artifact = validate_candidate(candidate["rules"], self.limits,
+                allow_empty_checklist=self.allow_empty_seed and digest == self.seed_rules_sha256)
         except (ValueError, TypeError):
             return EvaluationBatch(outputs=[{"invalid_candidate": True} for _ in batch],
                                    scores=[-100.0] * len(batch), trajectories=None)
-        digest = hashlib.sha256(candidate["rules"].encode()).hexdigest()
         if (self.startup_seed_replay is not None and digest == self.seed_rules_sha256 and not capture_traces
                 and {case.instance_id for case in batch} == set(self.startup_seed_replay)):
             rows = [self.startup_seed_replay[case.instance_id] for case in batch]
             self.startup_seed_replay = None
             return EvaluationBatch(outputs=[row[0] for row in rows], scores=[row[1] for row in rows], trajectories=None)
-        count = self.repetitions if batch and batch[0].split == "train" else 1
+        fixed_plan = self.ce_repetitions > 1
+        count = (self.ce_repetitions if fixed_plan else
+                 self.repetitions if batch and batch[0].split == "train" else 1)
         physical = []
         failures = []
         try:
@@ -405,6 +439,9 @@ class SafePCEGEPAAdapter:
         for repetition, outputs in enumerate(waves, 1):
             rows = []
             for case, output in zip(batch, outputs, strict=True):
+                if fixed_plan and repetition > 1 and output is None:
+                    rows.append(None)
+                    continue
                 entry = {"candidate_sha256": digest, "instance_id": case.instance_id, "split": case.split,
                          "repetition": repetition, "pce_output": output}
                 try:
@@ -430,7 +467,7 @@ class SafePCEGEPAAdapter:
                 # incomplete batch cannot enter that input.
                 with optional_diagnostic("incomplete PCE observation index"):
                     _append(self.run_dir / "safe_pce_physical_evaluations.jsonl",
-                            [row for rows in physical for row in rows])
+                            [row for rows in physical for row in rows if row is not None])
             raise OfflineReflectionBlocked(IncompletePCEEvaluation(
                 f"{len(failures)} incomplete Safe PCE observations; batch scores/learning withheld. "
                 "Inspect safe_pce_physical_evaluations.jsonl and existing PCE worker artifacts.",
@@ -439,17 +476,37 @@ class SafePCEGEPAAdapter:
         outputs, scores, traces, log = [], [], [], []
         for index, case in enumerate(batch):
             runs = [rows[index] for rows in physical]
-            score = sum(row["score"] for row in runs) / count
-            output = {"instance_id": case.instance_id, "score": score, "repetition_count": count,
+            ce_summary = {}
+            if fixed_plan:
+                planned = runs[0]["pce_output"]
+                plan_failed = (planned.get("pce_status") == "agent_failed"
+                               and planned.get("terminal_phase") == "plan")
+                if plan_failed:
+                    if any(row is not None for row in runs[1:]):
+                        raise OfflineReflectionBlocked(IncompletePCEEvaluation("CE observations exist for a failed Plan"))
+                    runs = runs[:1]
+                elif any(row is None or any(row["pce_output"][field] != planned[field]
+                         for field in ("plan", "plan_trajectory")) for row in runs):
+                    raise OfflineReflectionBlocked(IncompletePCEEvaluation("fixed-Plan CE evidence missing or Plan differs"))
+                ce_summary = {"ce_summary": {"planned": count, "observed": 0 if plan_failed else count,
+                                             "resolved": int(sum(row["score"] for row in runs))}}
+            successes = sum(row["score"] for row in runs)
+            score = successes / count
+            # GEPA compares sums with a strict gate. Integer CE counts preserve
+            # ties exactly; public scores remain normalized to [0, 1].
+            gepa_score = int(successes) if fixed_plan else score
+            output = {"instance_id": case.instance_id, "score": score, "repetition_count": len(runs),
+                      **ce_summary,
                       "pce_runs": runs}
             outputs.append(output)
-            scores.append(score)
+            scores.append(gepa_score)
             if capture_traces:
                 traces.append({"instance_id": case.instance_id, "split": "train", "task_semantics": TASK_SEMANTICS,
                                "planner_input": case.planner_input(), "score": score,
-                               "pce_runs": runs})
+                               "pce_runs": runs, **ce_summary})
             log.append({"candidate_sha256": digest, "instance_id": case.instance_id, "split": case.split,
-                        "score": score, "primary_metric": "resolved_rate", "output": output})
+                        "score": score, "primary_metric": "resolved_rate", "output": output,
+                        **({"gepa_score": gepa_score} if fixed_plan else {})})
         if self.run_dir is not None:
             try:
                 # This is a replay input, not a log: retain exact physical

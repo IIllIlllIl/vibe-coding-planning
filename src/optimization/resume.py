@@ -74,6 +74,8 @@ def _semantic_config(
     search = asdict(config.search)
     search.pop("max_metric_calls")
     search.pop("projection_metric_calls")
+    if search.get("ce_repetitions") == 1:
+        search.pop("ce_repetitions")
     container = asdict(config.container)
     container["sif_cache_dir"] = str(container["sif_cache_dir"])
     hpc_semantics = {

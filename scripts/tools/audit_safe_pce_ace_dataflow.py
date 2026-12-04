@@ -13,8 +13,7 @@ from src.agents.plan_agent import _extract_bounded_direct_plan
 from src.optimization.agent_references import phase_references, decode_phase_output
 from src.optimization.behavioral_hybrid_runtime import verify_hybrid_snapshot, validate_phase
 from src.optimization.config import load_optimization_config
-from src.optimization.safe_pce_execution import pce_cases
-from src.optimization.safe_pce_execution import load_pce_config
+from src.optimization.safe_pce_execution import evaluation_directory_key, load_pce_config, pce_cases
 from src.optimization.behavioral_hybrid import checker_projection
 from src.optimization.safe_pce_learning import SafePCEBackend, outcome_score, _validate_learning_evidence
 from src.optimization.pce_reflector_evidence import verify_pce_reflector_views
@@ -95,7 +94,7 @@ def audit(config_path):
     config = load_optimization_config(config_path, require_api_keys=False)
     verify_hybrid_snapshot(config)
     backend = SafePCEBackend(config)
-    if backend.mode not in {"swe_verified_pce", "swe_rpg_pce"}:
+    if backend.mode not in {"swe_verified_pce", "swe_rpg_pce", "swe_bench_pro_v2_pce"}:
         raise ValueError("this checkpoint audit supports repository PCE datasets only")
     root = config.run_dir
     if _json(root / "controller_status.json")["status"] not in {"completed", "completed_with_warnings"}:
@@ -136,23 +135,38 @@ def audit(config_path):
         if row["instance_id"] not in expected_split:
             raise ValueError("physical observation outside frozen split")
         artifact = artifacts[row["candidate_sha256"]]
-        repetitions = config.search.train_case_repetitions if row["split"] == "train" else 1
-        effective_key = hashlib.sha256(json.dumps({"artifact": artifact,
-            "repetitions": repetitions}, sort_keys=True).encode()).hexdigest()
+        fixed_plan = config.search.ce_repetitions > 1
+        repetitions = (config.search.ce_repetitions if fixed_plan else
+                       config.search.train_case_repetitions if row["split"] == "train" else 1)
+        effective_key = evaluation_directory_key(artifact, repetitions, fixed_plan=fixed_plan)
         _, effective = load_pce_config(origin / "pce_evaluations" / effective_key / "effective_pce.yaml")
-        _equal(json.loads(effective.planning_rules), checker_projection(artifact), "candidate -> Planner projection")
+        expected_inputs = [sources[row["instance_id"]].issue_description]
+        if artifact["checklist"]:
+            _equal(json.loads(effective.planning_rules), checker_projection(artifact), "candidate -> Planner projection")
+            expected_inputs.append(effective.planning_rules)
+        else:
+            _equal(effective.planning_rules, "", "empty seed rules")
+            _equal(effective.plan_instance_template, backend.pce.plan_instance_template, "empty seed instance template")
         for field in ("code_prompt", "code_instance_template", "plan_prompt"):
             _equal(getattr(effective, field), getattr(backend.pce, field), "fixed prompt: " + field)
         inputs = [str(message.get("content", "")) for message in output["plan_trajectory"]
                   if message.get("role") in {"system", "user"}]
-        for expected in (sources[row["instance_id"]].issue_description, effective.planning_rules):
+        for expected in expected_inputs:
             if (inputs or output.get("terminal_phase") != "plan") and not any(expected in message for message in inputs):
                 raise ValueError("task/artifact absent from recorded Planner input")
         _audit_worker_evidence(origin, output)
     for row in aggregate:
         runs = row["output"]["pce_runs"]
-        expected = config.search.train_case_repetitions if row["split"] == "train" else 1
-        _equal(len(runs), expected, "physical repetition count")
+        fixed_plan = config.search.ce_repetitions > 1
+        expected = (config.search.ce_repetitions if fixed_plan else
+                    config.search.train_case_repetitions if row["split"] == "train" else 1)
+        planner_failed = (fixed_plan and runs[0]["pce_output"].get("pce_status") == "agent_failed"
+                          and runs[0]["pce_output"].get("terminal_phase") == "plan")
+        _equal(len(runs), 1 if planner_failed else expected, "physical repetition count")
+        if fixed_plan:
+            _equal(row["gepa_score"], sum(run["score"] for run in runs), "GEPA CE count")
+            for run in runs:
+                _equal(run["pce_output"]["plan"], runs[0]["pce_output"]["plan"], "fixed Plan across CE")
         for run in runs:
             if run not in physical:
                 raise ValueError("aggregate contains a modified or unrecorded physical result")

@@ -13,14 +13,18 @@ def main():
     for name in ("pce-config", "split-selection", "replay-proposal", "replay-evaluations"):
         parser.add_argument("--" + name, type=Path)
     parser.add_argument("--max-iterations", type=int)
+    parser.add_argument("--min-proposals", type=int,
+                        help="Minimum successful proposals for a warning-free run (independent of iterations)")
     parser.add_argument("--minibatch-size", type=int)
+    parser.add_argument("--ce-repetitions", type=int,
+                        help="Independent Coder/Evaluator observations from one Plan on both splits")
     parser.add_argument("--max-metric-calls", type=int)
     parser.add_argument("--diagnostic-source-root", type=Path)
     parser.add_argument("--diagnostic-source-manifest", type=Path)
     parser.add_argument("--planner-prompt", type=Path,
-                        help="Versioned Planner prompt bundle; default preserves the v1 baseline")
+                        help="Override the Planner prompt bundle. Whole-candidate runs default to the PCE source prompt.")
     parser.add_argument("--initial-guideline", type=Path,
-                        help="Versioned initial checklist; default preserves the v1 seed")
+                        help="Override the initial checklist. Whole-candidate runs default to the learning baseline seed.")
     args = parser.parse_args()
     if args.replay_proposal is not None:
         if args.replay_evaluations is None:
@@ -36,6 +40,8 @@ def main():
                    selection=json.loads(args.split_selection.read_text()), snapshot=args.snapshot,
                    run_dir=args.run_dir, output_config=args.output_config,
                    max_iterations=args.max_iterations, minibatch_size=args.minibatch_size,
+                   min_proposals=args.min_proposals,
+                   ce_repetitions=args.ce_repetitions,
                    max_metric_calls=args.max_metric_calls,
                    diagnostic_source_root=args.diagnostic_source_root,
                    diagnostic_source_manifest=args.diagnostic_source_manifest,

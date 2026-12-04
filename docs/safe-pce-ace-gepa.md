@@ -342,11 +342,10 @@ behavior, multi-iteration generalization or future Controller memory headroom.
 
 ## Dataset compatibility
 
-The registered backends are PolyBench, SWE-Verified and Python SWE-RPG. Dataset acquisition,
-SIF validation and a working evaluation adapter are independent authorities.
-The selected engineering validation dataset is Verified; the subsequent formal
-dataset is RPG, chosen for diagnostic intermediate references. RPG formal
-configuration requires separate source, history and evaluator acceptance.
+The registered backends are PolyBench, SWE-Verified, Python SWE-RPG and SWE-bench Pro v2.
+Dataset acquisition, SIF validation and a working evaluation adapter are independent authorities.
+Verified and RPG are completed engineering baselines. The Pro v2 migration
+reuses the completed RPG Controller, Worker, prompts and learning lifecycle.
 The RPG [three-way data contract](swe-rpg-learning-data.md) freezes 47 train,
 15 validation and 16 downstream-test tasks with repository-disjoint groups.
 An explicit test-contract eligibility exclusion reduces the two diagnostic
@@ -362,13 +361,70 @@ and exact evidence boundary. The default package continues to omit references.
 | Frozen source | Inventory | Compatibility boundary |
 |---|---|---|
 | Verified500, revision `91aa3ed5` | 500 tasks, 12 Python repositories; completed SIF authority under `configs/frozen_swe_verified_safe_pce/verified500-completion-v1-20261008/` | Existing Safe PCE and official evaluator are connected to this learner; selected history bundles and launch checks remain separate |
-| Pro v2, revision `2d52cb3d` | 642 source tasks; frozen Python selection is 237 tasks from 3 repositories; SIF audit under `configs/frozen_swe_bench_pro/v2-python237-audited-v1-20261011/` | Existing Pro PCE uses the legacy official scripts and Docker Hub images; it is not the new v2 Harbor verifier/image path and is not registered with this learner |
+| Pro v2, revision `2d52cb3d` | 642 source tasks across 11 repositories, 642 SIFs passed the preheat integrity check | The binding uses frozen Harbor task assets (`66f92766`) and GHCR v2 SIFs. Each selected case also requires a base/workdir audit, prepared ancestor history and Base/Gold calibration. |
 | RPG, revision `688ed791` | 163 source tasks; frozen Python selection is 78 tasks from 14 repositories; SIF audit under `configs/frozen_swe_rpg/python78-sif-audited-v1-20261014/` | Repository PCE data/evaluator bindings reuse the Verified Worker/Runner/executor and existing ACE loop; local contract acceptance does not replace prepared history, Base/Gold evaluator calibration or compute-node smoke |
 
 Official [Pro v2 documentation](https://github.com/scaleapi/SWE-bench_Pro-os/blob/main/v2/README.md)
 specifies Harbor task bundles, GHCR v2 images, a network-restricted Agent phase
 and fresh-image regrading. Old-script results or base-commit/SIF acceptance
 alone do not establish conformity with that protocol.
+
+The existing GEPA preparation script defaults a Pro v2 reflection minibatch to
+10% of the frozen training split, rounded up. `--minibatch-size` overrides the
+default. `--ce-repetitions 3` enables three independent Code/Evaluate runs from
+one Plan checkpoint on both splits. GEPA compares exact success counts and the
+candidate report displays normalized resolved rates. The prepared config records
+separate Planner and CE observation bounds.
+
+### Pro v2 eligibility, separation, and launch preparation
+
+The preliminary, outcome-independent screen retained 639 of 642 tasks. It
+records case-specific evidence for exclusions and keeps review flags separately.
+The approved repository holdout freezes 346 train, 116 validation and 177 PCCE
+test tasks. NodeBB, Teleport and qutebrowser are held out as entire repositories.
+Train and validation share the other repositories with disjoint task IDs.
+Package only train and validation for GEPA and AR. Keep the PCCE selection
+outside both learning packages. The existing Pro PCCE entry point uses the
+legacy Pro adapter. Pro v2 PCCE needs a separately reviewed data and evaluator
+binding before a downstream run.
+
+Use `scripts.tools.freeze_swe_bench_pro_sif_manifest` for selected base and
+workdir checks, retaining the accepted image hash and acquisition provenance.
+Use `scripts.tools.freeze_swe_bench_pro_pce_inputs --dataset-version v2` with
+the pinned Parquet, clean Harbor task checkout, explicit IDs and audited images.
+`scripts.tools.prepare_swe_rpg_runtime` accepts `swe_bench_pro_v2_pce` through
+the shared binding. It prepares ancestor history and, by default, checks Base
+and Gold with the same Harbor verifier used in PCE. Follow the
+[HPC launch sequence](hpc-submit.md#pro-v2-selected-runtime-preparation).
+
+The official `instruction.md` is the Agent's task input. Test and solution
+assets stay outside Planner/Coder mounts, and RPG intermediate references are
+absent. Pro v2 uses non-login shells in the clean SIF environment to preserve
+image-defined tool paths such as `/usr/local/go/bin`. Native Agent isolation
+binds the verified per-case repository, including the official `/app` path,
+into each Agent's disposable workspace. Official verifier scoring remains
+separate.
+The development smoke uses retained train and validation cases, three fresh
+Code/Evaluate executions per Plan and one GEPA iteration. It uses the normal
+strict training-improvement gate for candidate validation.
+
+For the planned 12-iteration Pro v2 run, retain the Planner prompt used in the
+development smoke and supply `safe_pce_empty_seed_v1.json` with
+`--initial-guideline`. The fixed Planner prompt describes investigation and a
+Plan-only handoff for the separate Coder.
+The empty seed adds neither an artifact nor checklist application instructions
+to the Planner input. Reflection can build the first checklist from the parent
+and training evidence. New proposals still require a nonempty checklist.
+The first Code/Evaluate execution follows Plan creation, then the two existing
+replay slots execute independently using the same Plan checkpoint.
+
+Set `--max-iterations 12 --min-proposals 0` to separate completed GEPA
+iterations from the number of successful proposals. Set `--minibatch-size 40`
+for this run. With three CE repetitions, `--max-metric-calls 2468` covers the
+projected task evaluations for 12 iterations without cache reuse. Record
+completed iterations, successful proposals, and candidates admitted after
+training comparison separately.
+
 [RPG's distribution](https://github.com/Xin-Zhou-smu/SWE-RPG-Bench) includes
 executable patch evaluation and intermediate requirement/planning reference
 files. The frozen Python rows use `/testbed` (68) and `/testbed2` (10), so a

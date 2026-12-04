@@ -948,6 +948,28 @@ def test_executor_errors_and_yield_keep_existing_abort_boundary(tmp_path, monkey
         adapter.evaluate(train[:2], {"rules": json.dumps(ARTIFACT)}, capture_traces=True)
 
 
+def test_fixed_plan_ce_does_not_score_a_group_with_an_incomplete_evaluator(tmp_path):
+    class Backend:
+        mode = "polybench_pce"
+
+        def evaluate(self, cases, artifact, repetitions):
+            assert repetitions == 3
+            instance_id = cases[0].instance_id
+            return [[_output(instance_id, resolved=True)],
+                    [{"pce_status": "incomplete", "instance_id": instance_id,
+                      "last_worker_output": {"error_type": "EvaluatorOperationalError"}}],
+                    [_output(instance_id)]]
+
+    adapter = SafePCEGEPAAdapter(Backend().evaluate, limits=LIMITS, ce_repetitions=3, run_dir=tmp_path)
+    case = SimpleNamespace(instance_id="example", split="train")
+    with pytest.raises(OfflineReflectionBlocked, match="incomplete Safe PCE observations"):
+        adapter.evaluate([case], {"rules": json.dumps(ARTIFACT)}, capture_traces=True)
+    assert not (tmp_path / "safe_pce_evaluations.jsonl").exists()
+    physical = [json.loads(line) for line in (tmp_path / "safe_pce_physical_evaluations.jsonl").read_text().splitlines()]
+    assert [row["status"] for row in physical] == ["scored", "incomplete", "scored"]
+    assert [row.get("score") for row in physical] == [1, None, 0]
+
+
 def test_terminal_planner_failure_enters_gepa_and_reflector_without_fabricated_plan(tmp_path, monkeypatch):
     from src.optimization.online_models import scored_agent_failure, ONLINE_OUTCOME_POLICY_VERSION
     config = _prepared(tmp_path)

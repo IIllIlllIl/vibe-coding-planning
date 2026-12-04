@@ -28,6 +28,51 @@ def _stable(value: Any) -> str:
     ).hexdigest()
 
 
+def _install_plan_checkpoint(directory, case, fingerprint, plan, *, allow_legacy=False):
+    payload = {
+        "schema_version": 1,
+        "checkpoint_identity": checkpoint_identity(case, execution_fingerprint=fingerprint),
+        "phase": "plan",
+        "payload": plan,
+    }
+    path = directory / "plan.json"
+    if path.is_file():
+        existing = json.loads(path.read_text(encoding="utf-8"))
+        if existing == payload:
+            return
+        if allow_legacy:
+            legacy = {**payload, "payload": {key: value for key, value in plan.items() if key != "plan_sha256"}}
+            if existing == legacy:
+                return
+        raise ValueError(f"frozen Plan checkpoint differs: {case.instance_id}")
+    atomic_json(path, payload)
+
+
+class FixedPlanCEExecutor(SWEVerifiedPCEHPCExecutor):
+    """Run additional CE observations from the first PCE's original Plan checkpoint."""
+
+    pce_run_index_offset = 1
+    preparation_phases = ("code", "evaluate")
+
+    def __init__(self, config, *, dataset, plan_checkpoints):
+        super().__init__(config, dataset=dataset)
+        self.plan_checkpoints = plan_checkpoints
+
+    def execution_fingerprint(self, cases):
+        return _stable({
+            "mode": "fixed_plan_ce_v1",
+            "base_pce_fingerprint": super().execution_fingerprint(cases),
+            "plan_checkpoints": {case.instance_id: _stable(self.plan_checkpoints[case.instance_id]) for case in cases},
+        })
+
+    def _prepare(self, batch_dir, fingerprint, cases):
+        tasks = super()._prepare(batch_dir, fingerprint, cases)
+        for task, case in zip(tasks, cases, strict=True):
+            directory = batch_dir / "checkpoints" / f"task_{task.index:04d}"
+            _install_plan_checkpoint(directory, case, fingerprint, self.plan_checkpoints[case.instance_id])
+        return tasks
+
+
 class _RecoveredPlanExecutor(SWEVerifiedPCEHPCExecutor):
     def __init__(
         self,
@@ -60,31 +105,12 @@ class _RecoveredPlanExecutor(SWEVerifiedPCEHPCExecutor):
     def _prepare(self, batch_dir, fingerprint, cases):  # type: ignore[no-untyped-def]
         tasks = super()._prepare(batch_dir, fingerprint, cases)
         for task, case in zip(tasks, cases, strict=True):
-            checkpoint_dir = batch_dir / "checkpoints" / f"task_{task.index:04d}"
-            payload = {
-                "schema_version": 1,
-                "checkpoint_identity": checkpoint_identity(
-                    case, execution_fingerprint=fingerprint
-                ),
-                "phase": "plan",
-                "payload": {
-                    "plan": self.plans[case.instance_id],
-                    "plan_sha256": text_sha256(self.plans[case.instance_id]),
-                    "trajectory": [],
-                    "source": "frozen_recovered_plan",
-                },
-            }
-            path = checkpoint_dir / "plan.json"
-            if path.is_file():
-                existing = json.loads(path.read_text(encoding="utf-8"))
-                legacy_payload = json.loads(json.dumps(payload))
-                legacy_payload["payload"].pop("plan_sha256")
-                if existing not in (payload, legacy_payload):
-                    raise ValueError(
-                        f"recovered Plan checkpoint differs: {case.instance_id}"
-                    )
-            else:
-                atomic_json(path, payload)
+            directory = batch_dir / "checkpoints" / f"task_{task.index:04d}"
+            plan = self.plans[case.instance_id]
+            _install_plan_checkpoint(directory, case, fingerprint, {
+                "plan": plan, "plan_sha256": text_sha256(plan), "trajectory": [],
+                "source": "frozen_recovered_plan",
+            }, allow_legacy=True)
         return tasks
 
 

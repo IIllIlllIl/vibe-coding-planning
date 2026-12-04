@@ -21,6 +21,13 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def evaluation_directory_key(artifact, repetitions, *, fixed_plan=False):
+    identity = {"artifact": artifact, "repetitions": repetitions}
+    if fixed_plan:
+        identity["protocol"] = "fixed_plan_ce_v1"
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+
 def load_pce_config(path: Path, *, require_api_keys=False):
     mode = yaml.safe_load(path.read_text())["mode"]
     if mode == "polybench_pce":
@@ -96,15 +103,18 @@ def materialize_pce_config(base, artifact: dict | str, directory: Path, *, repet
     """
     raw = resolved_pce_payload(base)
     instance = base.plan_instance_template
-    if "{{ planning_rules }}" not in instance and "{{planning_rules}}" not in instance:
-        instance += "\n<planning_artifact>{{ planning_rules }}</planning_artifact>\n"
-    instructions = PLANNING_GUIDE_INSTRUCTIONS if isinstance(artifact, str) else PLANNING_ARTIFACT_INSTRUCTIONS
-    raw["prompts"] = {"plan_system": base.plan_prompt,
-                      "plan_instance": instance + "\n" + instructions,
-                      "code_system": base.code_prompt, "code_instance": base.code_instance_template,
-                      "nrpv_block": base.nrpv_block}
-    raw["planning_rules"] = (artifact if isinstance(artifact, str)
-                             else json.dumps(checker_projection(artifact), ensure_ascii=False))
+    has_rules_field = "{{ planning_rules }}" in instance or "{{planning_rules}}" in instance
+    if artifact == {"schema_version": 1, "checklist": []}:
+        if has_rules_field:
+            raise ValueError("empty seed requires a base Planner template without an artifact field")
+        raw["planning_rules"] = ""
+    else:
+        if not has_rules_field:
+            instance += "\n<planning_artifact>{{ planning_rules }}</planning_artifact>\n"
+        instructions = PLANNING_GUIDE_INSTRUCTIONS if isinstance(artifact, str) else PLANNING_ARTIFACT_INSTRUCTIONS
+        raw["prompts"]["plan_instance"] = instance + "\n" + instructions
+        raw["planning_rules"] = (artifact if isinstance(artifact, str)
+                                 else json.dumps(checker_projection(artifact), ensure_ascii=False))
     # Repetition comes from the optimizer contract, never a historical 77x2
     # selection. All independent physical units remain one existing PCE array.
     if raw["mode"] == "polybench_pce":
@@ -129,28 +139,83 @@ def materialize_pce_config(base, artifact: dict | str, directory: Path, *, repet
     return load_pce_config(config_path)[1]
 
 
-def execute_pce(config, mode: str, cases: list, *, backend: str) -> list[dict]:
+def execute_pce(config, mode: str, cases: list, *, backend: str,
+                fixed_plan_ce_repetitions: int = 1) -> list[dict | None]:
     """Dispatch the proven PCE executor, or its real Worker in local test mode."""
+    if type(fixed_plan_ce_repetitions) is not int or fixed_plan_ce_repetitions < 1:
+        raise ValueError("fixed-Plan CE repetitions must be a positive integer")
+    if fixed_plan_ce_repetitions > 1 and len({case.instance_id for case in cases}) != len(cases):
+        raise ValueError("fixed-Plan CE requires one source Plan per distinct task")
     if mode == "polybench_pce":
+        if fixed_plan_ce_repetitions != 1:
+            raise ValueError("fixed-Plan CE requires a repository PCE backend")
         from src.polybench_pce.hpc_executor import PolyBenchPCEHPCExecutor, execution_fingerprint
         from src.polybench_pce.worker import run_task
         executor = PolyBenchPCEHPCExecutor(config)
-        fingerprint = lambda: execution_fingerprint(config, cases)
+        fingerprint = execution_fingerprint(config, cases) if backend == "local" else None
     else:
         from src.pce_dataset import repository_pce_dataset
         from src.swe_verified_pce.hpc_executor import SWEVerifiedPCEHPCExecutor
         from src.swe_verified_pce.worker import run_task
         dataset = repository_pce_dataset(mode) if mode != "swe_verified_pce" else None
         executor = SWEVerifiedPCEHPCExecutor(config, dataset=dataset)
-        fingerprint = lambda: executor.execution_fingerprint(cases)
+        fingerprint = (executor.execution_fingerprint(cases)
+                       if backend == "local" or fixed_plan_ce_repetitions > 1 else None)
+    first = _execute_batch(executor, cases, backend, fingerprint, run_task)
+    if fixed_plan_ce_repetitions == 1:
+        return first
+
+    from src.swe_verified_pce.plan_replay import FixedPlanCEExecutor
+    from src.swe_verified_pce.runner import checkpoint_identity, phase_checkpoint
+
+    plan_checkpoints = {}
+    checkpoint_root = config.run_dir / "hpc_tasks" / "pce" / fingerprint / "checkpoints"
+    for index, (case, output) in enumerate(zip(cases, first, strict=True)):
+        if output.get("fingerprint") != fingerprint or output.get("task_index") != index:
+            raise ValueError("first PCE output does not identify its Plan checkpoint")
+        identity = checkpoint_identity(case, execution_fingerprint=fingerprint)
+        plan = phase_checkpoint(checkpoint_root / f"task_{index:04d}", identity, "plan")
+        if plan is None:
+            if output.get("pce_status") != "incomplete" and output.get("terminal_phase") != "plan":
+                raise ValueError(f"missing source Plan checkpoint: {case.instance_id}")
+            continue
+        if (not isinstance(plan.get("plan"), str) or not plan["plan"].strip()
+                or plan.get("plan_sha256") != hashlib.sha256(plan["plan"].encode()).hexdigest()
+                or ("plan" in output and output["plan"] != plan["plan"])):
+            raise ValueError(f"invalid source Plan checkpoint: {case.instance_id}")
+        plan_checkpoints[case.instance_id] = plan
+
+    extra_count = fixed_plan_ce_repetitions - 1
+    replay_cases = [case for case in cases if case.instance_id in plan_checkpoints
+                    for _ in range(extra_count)]
+    replay_outputs = []
+    if replay_cases:
+        replay = FixedPlanCEExecutor(config, dataset=dataset, plan_checkpoints=plan_checkpoints)
+        replay_fingerprint = replay.execution_fingerprint(replay_cases) if backend == "local" else None
+        replay_outputs = _execute_batch(replay, replay_cases, backend, replay_fingerprint, run_task)
+    if len(replay_outputs) != len(replay_cases):
+        raise ValueError("fixed-Plan CE result count mismatch")
+    rows = []
+    replay_index = 0
+    for case, output in zip(cases, first, strict=True):
+        rows.append(output)
+        if case.instance_id in plan_checkpoints:
+            rows.extend(replay_outputs[replay_index:replay_index + extra_count])
+            replay_index += extra_count
+        else:
+            rows.extend([None] * extra_count)
+    return rows
+
+
+def _execute_batch(executor, cases, backend, fingerprint, run_task):
     if backend == "hpc_slurm":
         return executor.evaluate(cases)
     if backend != "local":
         raise ValueError("unsupported PCE execution backend")
     # Local use is explicit (tests/development), not a fallback from Slurm.
-    identity = fingerprint()
-    batch_dir = config.run_dir / "hpc_tasks" / "pce" / identity
-    tasks = executor._prepare(batch_dir, identity, cases)
+    config = executor.config
+    batch_dir = config.run_dir / "hpc_tasks" / "pce" / fingerprint
+    tasks = executor._prepare(batch_dir, fingerprint, cases)
     outputs = []
     for task in tasks:
         if not task.output_path.is_file():
@@ -158,7 +223,7 @@ def execute_pce(config, mode: str, cases: list, *, backend: str) -> list[dict]:
                      output_path=task.output_path, attempt_dir=task.attempts_dir / "attempt_01",
                      checkpoint_dir=batch_dir / "checkpoints" / f"task_{task.index:04d}", attempt=1)
         value = json.loads(task.output_path.read_text())
-        if (value.get("fingerprint") != identity or value.get("instance_id") != task.instance_id
+        if (value.get("fingerprint") != fingerprint or value.get("instance_id") != task.instance_id
                 or value.get("task_index") != task.index):
             raise ValueError("local Safe PCE cached result identity mismatch")
         outputs.append(value)
